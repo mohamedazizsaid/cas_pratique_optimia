@@ -1,0 +1,679 @@
+'use client';
+import React, { useRef, useState } from 'react';
+import { useDossierStore } from '../../lib/store/dossier.store';
+import { PIECES_LEFEVRE } from '../../lib/data/pieces';
+import { STEPS_CLIENT } from '../../lib/domain/steps';
+import { gsap, useGSAP } from '../../lib/gsap/register';
+import { D, E } from '../../lib/gsap/tokens';
+import { useReducedMotion } from '../../lib/gsap/useReducedMotion';
+import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
+import { Pill } from '../ui/Pill';
+import { Camera, Upload, CheckCircle2, AlertTriangle, Clock, FileText, X } from 'lucide-react';
+import type { Piece } from '../../lib/domain/types';
+
+// ---- SimpleProgress ----
+function SimpleProgress({ currentEtape }: { currentEtape: number }) {
+  const stepIndex = STEPS_CLIENT.findIndex((s) =>
+    s.etapesInternes.some((e) => e >= currentEtape)
+  );
+  const activeStep = stepIndex === -1 ? STEPS_CLIENT.length - 1 : Math.max(0, stepIndex);
+
+  return (
+    <div className="grid grid-cols-7 gap-1.5 w-full">
+      {STEPS_CLIENT.map((step, i) => {
+        const done = i < activeStep;
+        const current = i === activeStep;
+        return (
+          <div key={step.label} className="flex flex-col items-start gap-1 min-w-0">
+            <div
+              className={`h-1.5 w-full rounded-full transition-colors ${
+                done ? 'bg-lagon' : current ? 'bg-lagon/40' : 'bg-trait'
+              }`}
+            />
+            <span
+              className={`text-[10px] leading-tight truncate w-full ${
+                current
+                  ? 'text-lagon font-semibold'
+                  : done
+                  ? 'text-encre-80'
+                  : 'text-encre-60/70 hidden sm:block'
+              }`}
+            >
+              {step.label}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- PieceEtat helpers ----
+function pieceVariant(etat: Piece['etat']): 'neutre' | 'en-cours' | 'ok' | 'attention' | 'bloque' {
+  switch (etat) {
+    case 'validee':
+      return 'ok';
+    case 'illisible':
+      return 'bloque';
+    case 'recue':
+      return 'en-cours';
+    case 'lecture':
+      return 'en-cours';
+    case 'a_deposer':
+      return 'neutre';
+    default:
+      return 'neutre';
+  }
+}
+
+function pieceLabel(etat: Piece['etat']): string {
+  switch (etat) {
+    case 'validee':
+      return 'Validée';
+    case 'illisible':
+      return 'Photo floue';
+    case 'recue':
+      return 'Reçue';
+    case 'lecture':
+      return 'En lecture';
+    case 'a_deposer':
+      return 'À déposer';
+    default:
+      return etat;
+  }
+}
+
+// ---- Batch Upload Dialog (Étape 3 : dépôt du lot initial) ----
+function BatchUploadDialog({ pieces, onClose }: { pieces: Piece[]; onClose: () => void }) {
+  const [done, setDone] = useState(false);
+  const deposerLotInitialClient = useDossierStore((s) => s.deposerLotInitialClient);
+  const beat = useDossierStore((s) => s.beat);
+  const goToBeat = useDossierStore((s) => s.goToBeat);
+
+  const handleBatchUpload = () => {
+    deposerLotInitialClient();
+    setDone(true);
+  };
+
+  const handleFinish = () => {
+    onClose();
+    // Passe automatiquement le guide à l'étape E04 (remplacement du relevé flou)
+    if (beat === 2) {
+      goToBeat(3);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={done ? handleFinish : onClose}
+    >
+      <div
+        className="w-full max-w-lg bg-papier rounded-[var(--r-lg)] border border-trait shadow-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {done ? (
+          <div className="p-6 flex flex-col items-center gap-4">
+            <CheckCircle2 size={40} className="text-lagon" />
+            <p className="text-base font-semibold text-encre text-center">
+              {pieces.length} documents transmis !
+            </p>
+            <div className="w-full p-3 rounded-[var(--r-sm)] bg-red-50 border border-brique/30 flex items-start gap-2.5">
+              <AlertTriangle size={16} className="text-brique shrink-0 mt-0.5" />
+              <p className="text-xs text-brique leading-snug">
+                L&apos;IA vient de détecter <strong>1 document illisible</strong> : le relevé de compte d&apos;octobre de Yanis est flou. Le guide passe à l&apos;étape suivante pour le remplacer.
+              </p>
+            </div>
+            <Button variant="primary" onClick={handleFinish} className="w-full">
+              Passer à l&apos;étape 4 (remplacer la photo floue) →
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-trait">
+              <div>
+                <p className="text-sm font-semibold text-encre">Déposer vos documents</p>
+                <p className="text-xs text-encre-60">{pieces.length} pièces taguées « À déposer »</p>
+              </div>
+              <button
+                onClick={onClose}
+                className="p-1 rounded text-encre-60 hover:bg-brume hover:text-encre"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-5 flex flex-col gap-4">
+              <div className="max-h-44 overflow-y-auto flex flex-wrap gap-1.5 p-3 rounded-[var(--r-md)] bg-brume border border-trait">
+                {pieces.map((p) => (
+                  <Pill key={p.id} variant="attention" className="text-[10px] px-2">
+                    {p.libelle}
+                  </Pill>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  onClick={handleBatchUpload}
+                  className="flex items-center gap-3 p-3.5 rounded-[var(--r-md)] border border-lagon/40 bg-lagon-pale/30 hover:bg-lagon-pale/60 transition-colors text-left"
+                >
+                  <Upload size={20} className="text-lagon shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-encre">Importer les {pieces.length} fichiers depuis cet appareil</p>
+                    <p className="text-xs text-encre-60">PDF, JPEG ou PNG · envoi groupé</p>
+                  </div>
+                </button>
+                <button
+                  onClick={handleBatchUpload}
+                  className="flex items-center gap-3 p-3.5 rounded-[var(--r-md)] border border-trait hover:bg-brume transition-colors text-left"
+                >
+                  <Camera size={20} className="text-lagon shrink-0" />
+                  <div>
+                    <p className="text-sm font-medium text-encre">Prendre en photo les documents</p>
+                    <p className="text-xs text-encre-60">Posez chaque document à plat, sans reflet</p>
+                  </div>
+                </button>
+              </div>
+
+              <p className="text-[11px] text-ambre text-center">
+                Maquette — documents fictifs utilisés à des fins de démonstration uniquement
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---- Responsive Web Upload Dialog ----
+function UploadDialog({ piece, onClose }: { piece: Piece; onClose: () => void }) {
+  const [done, setDone] = useState(false);
+  const deposerPieceClient = useDossierStore((s) => s.deposerPieceClient);
+
+  const handleUpload = () => {
+    deposerPieceClient(piece.id);
+    setDone(true);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md bg-papier rounded-[var(--r-lg)] border border-trait shadow-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {done ? (
+          <div className="p-6 flex flex-col items-center gap-4">
+            <CheckCircle2 size={40} className="text-lagon" />
+            <p className="text-base font-semibold text-encre text-center">Document reçu et transmis</p>
+            <p className="text-sm text-encre-60 text-center">
+              Le dossier partagé a été mis à jour. Votre conseillère Nadia Benali peut maintenant l&apos;exploiter.
+            </p>
+            <p className="text-xs text-ambre text-center">
+              Maquette — document fictif utilisé à des fins de démonstration uniquement
+            </p>
+            <Button variant="primary" onClick={onClose} className="w-full">
+              Fermer
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-trait">
+              <p className="text-sm font-semibold text-encre leading-tight pr-4">
+                {piece.libelle}
+              </p>
+              <button
+                onClick={onClose}
+                className="p-1 rounded text-encre-60 hover:bg-brume hover:text-encre"
+                aria-label="Fermer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-5 flex flex-col gap-3">
+              <button
+                onClick={handleUpload}
+                className="flex items-center gap-3 p-4 rounded-[var(--r-md)] border border-trait hover:bg-brume transition-colors text-left"
+              >
+                <Upload size={20} className="text-lagon shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-encre">Choisir un fichier depuis cet appareil</p>
+                  <p className="text-xs text-encre-60">PDF, JPEG ou PNG · max 10 Mo</p>
+                </div>
+              </button>
+              <button
+                onClick={handleUpload}
+                className="flex items-center gap-3 p-4 rounded-[var(--r-md)] border border-trait hover:bg-brume transition-colors text-left"
+              >
+                <Camera size={20} className="text-lagon shrink-0" />
+                <div>
+                  <p className="text-sm font-medium text-encre">Prendre ou importer une photo</p>
+                  <p className="text-xs text-encre-60">Posez le document à plat, sans reflet</p>
+                </div>
+              </button>
+              <p className="text-[11px] text-ambre text-center pt-1">
+                Maquette — documents fictifs utilisés à des fins de démonstration uniquement
+              </p>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---- PieceCard ----
+function PieceCard({ piece, onUpload }: { piece: Piece; onUpload: (p: Piece) => void }) {
+  const isIllisible = piece.etat === 'illisible';
+  const isADeposer = piece.etat === 'a_deposer';
+  const canDeposit = isIllisible || isADeposer;
+
+  return (
+    <div
+      className={`gsap-item flex items-start gap-3 p-3.5 rounded-[var(--r-md)] transition-colors ${
+        isIllisible
+          ? 'bg-red-50 border border-brique/30'
+          : 'bg-papier border border-trait hover:border-lagon/40'
+      }`}
+    >
+      <div className="shrink-0 mt-0.5">
+        {piece.etat === 'validee' ? (
+          <CheckCircle2 size={16} className="text-lagon" />
+        ) : isIllisible ? (
+          <AlertTriangle size={16} className="text-brique" />
+        ) : (
+          <Clock size={16} className="text-encre-60" />
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium text-encre leading-snug">{piece.libelle}</p>
+        {isIllisible && (
+          <p className="text-xs text-brique mt-1 leading-snug">
+            Photo floue. Posez le relevé à plat, sans reflet, et déposez une nouvelle copie.
+          </p>
+        )}
+        <div className="flex items-center gap-2.5 mt-2 flex-wrap">
+          <Pill variant={pieceVariant(piece.etat)} className="text-[10px] px-2">
+            {pieceLabel(piece.etat)}
+          </Pill>
+          {canDeposit && (
+            <button
+              onClick={() => onUpload(piece)}
+              className="text-xs text-lagon font-medium hover:underline"
+            >
+              {isIllisible ? 'Déposer une nouvelle copie' : 'Déposer'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- PiecesTab ----
+function PiecesTab({ onUpload }: { onUpload: (p: Piece) => void }) {
+  const storePieces = useDossierStore((s) => s.dossier.pieces);
+  const allPieces = storePieces.length > 0 ? storePieces : PIECES_LEFEVRE;
+
+  const groups = [
+    {
+      label: 'Camille Lefèvre',
+      pieces: allPieces.filter((p) =>
+        ['pi_cam_id', 'pi_cam_sal1', 'pi_cam_sal2', 'pi_cam_sal3', 'releve_camille_oct', 'pi_cam_dom'].includes(p.id)
+      ),
+    },
+    {
+      label: 'Yanis Lefèvre',
+      pieces: allPieces.filter((p) =>
+        ['pi_yan_id', 'pi_yan_sal1', 'pi_yan_sal2', 'pi_yan_sal3', 'releve_yanis_oct_flou', 'releve_yanis_oct'].includes(p.id)
+      ),
+    },
+    {
+      label: 'Le projet',
+      pieces: allPieces.filter((p) =>
+        ['pi_compromis', 'pi_apport', 'pi_avis_impo'].includes(p.id)
+      ),
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-8">
+      {groups.map((g) => (
+        <div key={g.label} className="flex flex-col gap-2.5">
+          <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide px-1">
+            {g.label}
+          </p>
+          <div className="flex flex-col gap-2.5">
+            {g.pieces.map((p) => (
+              <PieceCard key={p.id} piece={p} onUpload={onUpload} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---- DossierTab ----
+function DossierTab({
+  onOpenUpload,
+  onOpenBatchUpload,
+}: {
+  onOpenUpload: (p: Piece) => void;
+  onOpenBatchUpload: () => void;
+}) {
+  const dossier = useDossierStore((s) => s.dossier);
+  const signerMandatClient = useDossierStore((s) => s.signerMandatClient);
+
+  const clientStep = STEPS_CLIENT.findIndex((s) =>
+    s.etapesInternes.some((e) => e >= dossier.etape)
+  );
+  const activeIdx = clientStep === -1 ? STEPS_CLIENT.length - 1 : Math.max(0, clientStep);
+  const illisiblePiece = dossier.pieces.find((p) => p.etat === 'illisible');
+  const piecesADeposer = dossier.pieces.filter((p) => p.etat === 'a_deposer');
+  const mandatPretASigner = dossier.avis.statut === 'valide' && (dossier.mandat.statut === 'envoye' || dossier.mandat.statut === 'disponible');
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-8">
+      {/* Left: Timeline */}
+      <div className="md:col-span-7 flex flex-col gap-4">
+        <Card variant="raised" className="gsap-item p-5">
+          <p className="text-base font-semibold text-encre">Bonjour Camille</p>
+          <p className="text-sm text-encre-60 mt-1">
+            Votre dossier est en cours d&apos;instruction. Voici l&apos;avancement en temps réel.
+          </p>
+        </Card>
+
+        <Card variant="flat" className="gsap-item p-5">
+          <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide mb-4">
+            Étapes de votre financement
+          </p>
+          <div className="flex flex-col gap-0 relative">
+            <div className="absolute left-4 top-5 bottom-5 w-0.5 bg-trait" />
+            {STEPS_CLIENT.map((step, i) => {
+              const done = i < activeIdx;
+              const current = i === activeIdx;
+              return (
+                <div key={step.label} className="flex items-center gap-3.5 py-2.5 pl-1.5 relative z-[1]">
+                  <div
+                    className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                      done
+                        ? 'bg-lagon'
+                        : current
+                        ? 'bg-lagon-pale border-2 border-lagon'
+                        : 'bg-papier border-2 border-trait'
+                    }`}
+                  >
+                    {done && <CheckCircle2 size={12} className="text-white" />}
+                    {current && <div className="w-2 h-2 rounded-full bg-lagon" />}
+                  </div>
+                  <p
+                    className={`text-sm ${
+                      done
+                        ? 'text-encre-60 line-through'
+                        : current
+                        ? 'text-encre font-semibold'
+                        : 'text-encre-60'
+                    }`}
+                  >
+                    {step.label}
+                  </p>
+                  {current && (
+                    <Pill variant="en-cours" className="text-[10px] px-2 ml-auto">
+                      En cours
+                    </Pill>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* Right: Urgent action, Mandat & Advisor */}
+      <div className="md:col-span-5 flex flex-col gap-4">
+        {mandatPretASigner && (
+          <Card variant="raised" className="gsap-item p-4 border-lagon/40 bg-lagon-pale/40">
+            <p className="text-sm font-semibold text-lagon">Mandat de courtage prêt (R1)</p>
+            <p className="text-xs text-encre-80 mt-1">
+              Votre avis de faisabilité est validé. Signez le mandat pour lancer la recherche bancaire.
+            </p>
+            <Button variant="primary" size="sm" className="mt-3" onClick={signerMandatClient}>
+              Signer le mandat
+            </Button>
+          </Card>
+        )}
+
+        {illisiblePiece && (
+          <Card variant="flat" className="gsap-item p-4 border-brique/30 bg-red-50">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={16} className="text-brique shrink-0" />
+              <p className="text-sm font-semibold text-brique">Action requise : document illisible</p>
+            </div>
+            <p className="text-sm text-encre mt-1.5">{illisiblePiece.libelle}</p>
+            <p className="text-xs text-encre-60 mt-1">
+              Le document déposé est flou. Merci de déposer une nouvelle copie nette pour le remplacer.
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              onClick={() => onOpenUpload(illisiblePiece)}
+            >
+              Remplacer le document
+            </Button>
+          </Card>
+        )}
+
+        {!illisiblePiece && piecesADeposer.length > 0 && (
+          <Card variant="raised" className="gsap-item p-4 border-lagon/30 bg-lagon-pale/40">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Upload size={16} className="text-lagon shrink-0" />
+                <p className="text-sm font-semibold text-encre">
+                  {piecesADeposer.length} pièces à déposer
+                </p>
+              </div>
+              <Pill variant="attention" className="text-[10px]">À déposer</Pill>
+            </div>
+            <p className="text-xs text-encre-60 mt-1">
+              Documents attendus pour démarrer l&apos;analyse de votre dossier :
+            </p>
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {piecesADeposer.slice(0, 5).map((p) => (
+                <Pill key={p.id} variant="neutre" className="text-[10px] px-2">
+                  {p.libelle.split('—')[0].trim()}
+                </Pill>
+              ))}
+              {piecesADeposer.length > 5 && (
+                <Pill variant="neutre" className="text-[10px] px-2">
+                  +{piecesADeposer.length - 5} autres
+                </Pill>
+              )}
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              className="mt-3 w-full"
+              onClick={onOpenBatchUpload}
+            >
+              Déposer mes pièces
+            </Button>
+          </Card>
+        )}
+
+        <Card variant="flat" className="gsap-item p-4">
+          <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide mb-3">
+            Votre conseillère
+          </p>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-lagon-pale flex items-center justify-center shrink-0">
+              <span className="text-lagon text-sm font-bold">NB</span>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-encre">Nadia Benali</p>
+              <p className="text-xs text-encre-60">nadia@seuil.fr · 06 12 34 56 78</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ---- ClientCompact (responsive preview card inside stage) ----
+function ClientCompact() {
+  const dossier = useDossierStore((s) => s.dossier);
+  const illisible = dossier.pieces.find((p) => p.etat === 'illisible');
+
+  const clientStep = STEPS_CLIENT.findIndex((s) =>
+    s.etapesInternes.some((e) => e >= dossier.etape)
+  );
+  const activeIdx = Math.max(0, clientStep === -1 ? STEPS_CLIENT.length - 1 : clientStep);
+
+  return (
+    <div className="h-full flex flex-col bg-papier text-xs overflow-y-auto p-3.5 gap-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="font-bold text-encre text-sm">Espace Client</p>
+          <p className="text-[11px] text-encre-60">Camille &amp; Yanis Lefèvre</p>
+        </div>
+        <Pill variant="en-cours" className="text-[10px]">
+          {STEPS_CLIENT[activeIdx]?.label}
+        </Pill>
+      </div>
+
+      <SimpleProgress currentEtape={dossier.etape} />
+
+      {illisible ? (
+        <div className="p-2.5 bg-red-50 rounded-[var(--r-sm)] border border-brique/20">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <AlertTriangle size={12} className="text-brique shrink-0" />
+            <span className="text-[11px] font-semibold text-brique">Action requise</span>
+          </div>
+          <p className="text-[11px] text-encre">Photo floue — relevé de Yanis</p>
+        </div>
+      ) : (
+        <div className="p-2.5 bg-brume rounded-[var(--r-sm)] border border-trait">
+          <p className="text-[11px] text-encre-80">Pièces à jour · Conseillère : Nadia Benali</p>
+        </div>
+      )}
+
+      <p className="mt-auto text-[11px] text-lagon font-medium">Cliquer pour ouvrir l&apos;espace →</p>
+    </div>
+  );
+}
+
+// ---- ClientApp ----
+interface ClientAppProps {
+  compact?: boolean;
+}
+
+export function ClientApp({ compact }: ClientAppProps) {
+  const [tab, setTab] = useState<'dossier' | 'pieces'>('dossier');
+  const [uploadPiece, setUploadPiece] = useState<Piece | null>(null);
+  const [showBatchUpload, setShowBatchUpload] = useState(false);
+  const dossier = useDossierStore((s) => s.dossier);
+  const reducedMotion = useReducedMotion();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (compact) return;
+      const items = containerRef.current?.querySelectorAll('.gsap-item');
+      if (!items || items.length === 0) return;
+
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        if (reducedMotion) return;
+        gsap.fromTo(
+          items,
+          { y: 14, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: D.base,
+            ease: E.out,
+            stagger: 0.05,
+            clearProps: 'transform,opacity',
+          }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: containerRef, dependencies: [tab, compact, reducedMotion] }
+  );
+
+  if (compact) return <ClientCompact />;
+
+  return (
+    <div ref={containerRef} className="h-full flex flex-col bg-brume overflow-hidden">
+      {/* Responsive Web Header */}
+      <header className="bg-papier border-b border-trait shrink-0">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-[var(--r-sm)] bg-lagon-pale flex items-center justify-center">
+                <FileText size={18} className="text-lagon" />
+              </div>
+              <div>
+                <h1 className="text-lg font-display font-bold text-encre leading-tight">
+                  Espace Client · Seuil
+                </h1>
+                <p className="text-xs text-encre-60">Dossier Camille &amp; Yanis Lefèvre</p>
+              </div>
+            </div>
+
+            {/* Responsive Navigation Tabs */}
+            <nav className="flex items-center gap-1 bg-brume p-1 rounded-[var(--r-sm)] border border-trait">
+              {(['dossier', 'pieces'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTab(t)}
+                  className={`px-4 py-1.5 rounded-[var(--r-xs)] text-xs font-medium transition-colors ${
+                    tab === t
+                      ? 'bg-papier text-lagon shadow-xs'
+                      : 'text-encre-60 hover:text-encre'
+                  }`}
+                >
+                  {t === 'dossier' ? 'Mon dossier' : 'Mes pièces'}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          <SimpleProgress currentEtape={dossier.etape} />
+        </div>
+      </header>
+
+      {/* Responsive Main Content */}
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+          {tab === 'dossier' ? (
+            <DossierTab
+              onOpenUpload={setUploadPiece}
+              onOpenBatchUpload={() => setShowBatchUpload(true)}
+            />
+          ) : (
+            <PiecesTab onUpload={setUploadPiece} />
+          )}
+        </div>
+      </main>
+
+      {showBatchUpload && (
+        <BatchUploadDialog
+          pieces={dossier.pieces.filter((p) => p.etat === 'a_deposer')}
+          onClose={() => setShowBatchUpload(false)}
+        />
+      )}
+
+      {uploadPiece && (
+        <UploadDialog piece={uploadPiece} onClose={() => setUploadPiece(null)} />
+      )}
+    </div>
+  );
+}

@@ -1,26 +1,84 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --encre: #12263f;
+  --encre-80: #3b4d63;
+  --encre-60: #66778b;
+  --brume: #f2f5f8;
+  --papier: #ffffff;
+  --trait: #dce3eb;
+  --lagon: #0e7c86;
+  --lagon-fonce: #0a5f67;
+  --lagon-pale: #ddf1f2;
+  --surligneur: #ffe27a;
+  --crayon: #6b7a8f;
+  --sauge: #2f9e6e;
+  --ambre: #d98e04;
+  --brique: #c8402f;
+  --scene: #e6edf2;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-device: 28px;
+  --r-pill: 999px;
+
+  --shadow-1: 0 1px 2px rgba(18, 38, 63, 0.08), 0 1px 1px rgba(18, 38, 63, 0.04);
+  --shadow-2: 0 6px 16px rgba(18, 38, 63, 0.1), 0 2px 4px rgba(18, 38, 63, 0.06);
+  --shadow-3: 0 24px 48px rgba(18, 38, 63, 0.18), 0 8px 16px rgba(18, 38, 63, 0.08);
+
+  --focus: 0 0 0 3px #fff, 0 0 0 5px var(--lagon);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-encre: var(--encre);
+  --color-encre-80: var(--encre-80);
+  --color-encre-60: var(--encre-60);
+  --color-brume: var(--brume);
+  --color-papier: var(--papier);
+  --color-trait: var(--trait);
+  --color-lagon: var(--lagon);
+  --color-lagon-fonce: var(--lagon-fonce);
+  --color-lagon-pale: var(--lagon-pale);
+  --color-surligneur: var(--surligneur);
+  --color-crayon: var(--crayon);
+  --color-sauge: var(--sauge);
+  --color-ambre: var(--ambre);
+  --color-brique: var(--brique);
+  --color-scene: var(--scene);
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-plex), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  font-family: var(--font-sans);
+  color: var(--encre);
+  background: var(--brume);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--r-sm);
+}
+
+/* fly-chip: positionnement fixe pour les animations de vol de documents */
+.fly-chip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: var(--papier);
+  border: 1.5px solid var(--trait);
+  border-radius: var(--r-md);
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--encre);
+  box-shadow: var(--shadow-2);
+  white-space: nowrap;
 }

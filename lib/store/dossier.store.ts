@@ -57,6 +57,7 @@ export interface DemoState {
   soumettreQuestionnaireClient: (data: Omit<QuestionnaireClientData, 'submittedAt'>) => void;
   signerMandatClient: () => void;
   avancerEtape: (etape: StepId, actionLabel: string, qui?: string) => void;
+  archiverDossier: (dossierId: string, statut: 'refuse' | 'abandonne') => void;
   simulerPaiementCabinet: (etat: 'cabinet-paye' | 'versee') => void;
   setFocus: (role: Role | null) => void;
   setReducedMotion: (v: boolean) => void;
@@ -114,6 +115,7 @@ export const useDossierStore = create<DemoState>()(
           beat: 0,
           dossier: { ...DOSSIER_LEFEVRE_INITIAL },
           portfolio: DOSSIERS_PIPELINE,
+          archives: DOSSIERS_ARCHIVES,
           openDossierId: null,
           questionnaireClient: null,
           events: [],
@@ -381,6 +383,40 @@ export const useDossierStore = create<DemoState>()(
         }));
       },
 
+      archiverDossier: (dossierId, statut) => {
+        const motif =
+          statut === 'refuse'
+            ? 'Refusé — critères bancaires non retenus'
+            : 'Abandonné par le client';
+        set((s) => {
+          const target =
+            dossierId === s.dossier.id
+              ? s.dossier
+              : s.portfolio.find((d) => d.id === dossierId);
+          if (!target) return {};
+          const archived: Dossier = {
+            ...target,
+            id: `${target.id}_${statut}_${Date.now()}`,
+            vigilances: [motif, ...target.vigilances.filter((v) => v !== motif)],
+          };
+          const nextPortfolio =
+            dossierId === s.dossier.id
+              ? s.portfolio
+              : s.portfolio.filter((d) => d.id !== dossierId);
+          return {
+            portfolio: nextPortfolio,
+            archives: [archived, ...s.archives],
+            events: addEvent(
+              s.events,
+              'N. Benali',
+              statut === 'refuse'
+                ? `Dossier classé refusé : ${target.clients.join(' & ')}`
+                : `Dossier classé abandonné : ${target.clients.join(' & ')}`
+            ),
+          };
+        });
+      },
+
       simulerPaiementCabinet: (etat) => {
         set((s) => ({
           dossier: {
@@ -433,6 +469,7 @@ export const useDossierStore = create<DemoState>()(
         beat: s.beat,
         dossier: s.dossier,
         portfolio: s.portfolio,
+        archives: s.archives,
         openDossierId: s.openDossierId,
         questionnaireClient: s.questionnaireClient,
         events: s.events,

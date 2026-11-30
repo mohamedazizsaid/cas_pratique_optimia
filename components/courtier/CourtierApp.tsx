@@ -247,7 +247,7 @@ function PipelineBoard({
   );
 
   return (
-    <div ref={boardRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+    <div ref={boardRef} className="grid grid-cols-1 @md:grid-cols-2 @3xl:grid-cols-3 @6xl:grid-cols-6 gap-3">
       {PHASES.map((phase, idx) => {
         const cards = dossiers.filter((d) => phase.steps.includes(d.etape));
         const dotColor = idx === 4 ? 'bg-ambre' : 'bg-lagon';
@@ -280,6 +280,66 @@ function PipelineBoard({
                 ))
               )}
             </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- ArchivedDossiersGrid (partagé Dashboard + DossiersListView) ----
+function ArchivedDossiersGrid({ dossiers }: { dossiers: Dossier[] }) {
+  if (dossiers.length === 0) {
+    return <EmptyState message="Aucun dossier archivé ne correspond à ce filtre." />;
+  }
+  return (
+    <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4 pt-1">
+      {dossiers.map((d) => {
+        const stepInfo = STEPS.find((s) => s.id === d.etape);
+        const isRefus =
+          d.id.includes('refuse') ||
+          d.vigilances.some((v) => v.toLowerCase().includes('refus'));
+        return (
+          <div
+            key={d.id}
+            className="rounded-[var(--r-md)] border border-trait bg-brume/40 p-4 flex flex-col gap-3"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-semibold text-encre">{d.clients.join(' & ')}</p>
+                <p className="text-xs text-encre-60 mt-0.5">
+                  {formatEuros(d.montant)} · Apport {formatEuros(d.apport)}
+                </p>
+              </div>
+              <Pill variant="bloque" className="text-[10px] shrink-0">
+                {isRefus ? 'Refusé' : 'Abandonné'}
+              </Pill>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <FinancementBadge type={d.typeFinancement} compact />
+              <span className="text-[11px] bg-papier border border-trait rounded-[var(--r-sm)] px-2 py-0.5 text-encre-80">
+                Dernière étape : {d.etape} · {stepInfo?.label}
+              </span>
+            </div>
+
+            {d.vigilances.length > 0 && (
+              <div className="flex flex-col gap-1 pt-2 border-t border-trait/60">
+                <span className="text-[10px] font-semibold text-encre-60 uppercase tracking-wide">
+                  Motifs enregistrés
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {d.vigilances.map((v) => (
+                    <span
+                      key={v}
+                      className="text-[11px] bg-red-50 border border-brique/25 text-brique px-2 py-0.5 rounded-[var(--r-sm)]"
+                    >
+                      {v}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         );
       })}
@@ -471,6 +531,8 @@ function TodoList({
 function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
   const portfolio = useDossierStore((s) => s.portfolio);
+  const archives = useDossierStore((s) => s.archives);
+  const [archiveMode, setArchiveMode] = useState<'actifs' | 'archives'>('actifs');
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const [search, setSearch] = useState('');
   const [relancerOpen, setRelancerOpen] = useState(false);
@@ -484,7 +546,8 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
   const aSurveiller = allDossiers.filter((d) => d.vigilances.length >= 3).length;
 
-  const filteredDossiers = allDossiers.filter((d) => {
+  const sourceList = archiveMode === 'archives' ? archives : allDossiers;
+  const filteredDossiers = sourceList.filter((d) => {
     const matchType = finFilter === 'tous' || d.typeFinancement === finFilter;
     const q = search.trim().toLowerCase();
     const matchSearch =
@@ -588,6 +651,32 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-sm font-semibold text-encre">Vos dossiers, en mouvement</h2>
 
+                <div className="inline-flex items-center p-0.5 rounded-[var(--r-md)] bg-brume border border-trait">
+                  <button
+                    type="button"
+                    onClick={() => setArchiveMode('actifs')}
+                    className={`px-2.5 py-1 rounded-[var(--r-sm)] text-[11px] font-medium transition-colors cursor-pointer ${
+                      archiveMode === 'actifs'
+                        ? 'bg-papier text-encre shadow-xs'
+                        : 'text-encre-60 hover:text-encre'
+                    }`}
+                  >
+                    Actifs ({allDossiers.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveMode('archives')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--r-sm)] text-[11px] font-medium transition-colors cursor-pointer ${
+                      archiveMode === 'archives'
+                        ? 'bg-papier text-brique shadow-xs'
+                        : 'text-encre-60 hover:text-encre'
+                    }`}
+                  >
+                    <Archive size={11} />
+                    Archivés ({archives.length})
+                  </button>
+                </div>
+
                 {/* Filtre par tag financement */}
                 <div
                   className="flex flex-wrap items-center gap-1.5"
@@ -603,10 +692,10 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
                         : 'bg-papier text-encre-60 border-trait hover:text-encre'
                     }`}
                   >
-                    Tous ({allDossiers.length})
+                    Tous ({sourceList.length})
                   </button>
                   {FINANCEMENT_TYPES.map((t) => {
-                    const count = allDossiers.filter((d) => d.typeFinancement === t).length;
+                    const count = sourceList.filter((d) => d.typeFinancement === t).length;
                     const active = finFilter === t;
                     return (
                       <button
@@ -642,16 +731,20 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
                   />
                 </div>
                 <span className="px-2.5 py-1.5 rounded-[var(--r-md)] border border-trait bg-papier text-xs font-medium text-encre num whitespace-nowrap">
-                  {filteredDossiers.length} actifs
+                  {filteredDossiers.length} {archiveMode === 'archives' ? 'archivés' : 'actifs'}
                 </span>
               </div>
             </div>
 
-            <PipelineBoard
-              dossiers={filteredDossiers}
-              onOpenDossier={onOpenDossier}
-              animKey={`${finFilter}-${search}`}
-            />
+            {archiveMode === 'archives' ? (
+              <ArchivedDossiersGrid dossiers={filteredDossiers} />
+            ) : (
+              <PipelineBoard
+                dossiers={filteredDossiers}
+                onOpenDossier={onOpenDossier}
+                animKey={`${finFilter}-${search}`}
+              />
+            )}
           </Card>
         </div>
       </div>
@@ -832,59 +925,7 @@ function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => vo
             </div>
 
             {archiveMode === 'archives' ? (
-              filteredDossiers.length === 0 ? (
-                <EmptyState message="Aucun dossier archivé ne correspond à ce filtre." />
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-                  {filteredDossiers.map((d) => {
-                    const stepInfo = STEPS.find((s) => s.id === d.etape);
-                    const isRefus = d.id.includes('refuse') || d.vigilances.some((v) => v.toLowerCase().includes('refus'));
-                    return (
-                      <div
-                        key={d.id}
-                        className="rounded-[var(--r-md)] border border-trait bg-brume/40 p-4 flex flex-col gap-3"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-semibold text-encre">{d.clients.join(' & ')}</p>
-                            <p className="text-xs text-encre-60 mt-0.5">
-                              {formatEuros(d.montant)} · Apport {formatEuros(d.apport)}
-                            </p>
-                          </div>
-                          <Pill variant="bloque" className="text-[10px] shrink-0">
-                            {isRefus ? 'Refusé' : 'Abandonné'}
-                          </Pill>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <FinancementBadge type={d.typeFinancement} compact />
-                          <span className="text-[11px] bg-papier border border-trait rounded-[var(--r-sm)] px-2 py-0.5 text-encre-80">
-                            Dernière étape : {d.etape} · {stepInfo?.label}
-                          </span>
-                        </div>
-
-                        {d.vigilances.length > 0 && (
-                          <div className="flex flex-col gap-1 pt-2 border-t border-trait/60">
-                            <span className="text-[10px] font-semibold text-encre-60 uppercase tracking-wide">
-                              Motifs enregistrés
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {d.vigilances.map((v) => (
-                                <span
-                                  key={v}
-                                  className="text-[11px] bg-red-50 border border-brique/25 text-brique px-2 py-0.5 rounded-[var(--r-sm)]"
-                                >
-                                  {v}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )
+              <ArchivedDossiersGrid dossiers={filteredDossiers} />
             ) : (
               <PipelineBoard
                 dossiers={filteredDossiers}

@@ -27,6 +27,7 @@ import {
   X,
   Building2,
   Send,
+  Archive,
 } from 'lucide-react';
 import type { Lecture } from '../../lib/domain/types';
 
@@ -397,6 +398,7 @@ export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: Dossi
   }
   const [activeSource, setActiveSource] = useState<string | undefined>();
   const [showRelance, setShowRelance] = useState(false);
+  const [archiveMenuOpen, setArchiveMenuOpen] = useState(false);
 
   const stepInfo = STEPS.find((s) => s.id === dossier.etape);
   const isLefevre = dossierId === 'lefevre';
@@ -429,14 +431,50 @@ export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: Dossi
           <ChevronLeft size={14} />
           Tous les dossiers
         </button>
-        <button
-          type="button"
-          onClick={onBack}
-          className="p-1 rounded-[var(--r-sm)] text-encre-60 hover:bg-brume hover:text-encre cursor-pointer"
-          aria-label="Fermer le dossier"
-        >
-          <X size={16} />
-        </button>
+        <div className="flex items-center gap-2 relative">
+          <button
+            type="button"
+            onClick={() => setArchiveMenuOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--r-sm)] border border-trait bg-brume/60 text-xs font-medium text-encre-80 hover:border-brique/50 hover:text-brique transition-colors cursor-pointer"
+          >
+            <Archive size={13} />
+            Archiver
+          </button>
+          {archiveMenuOpen && (
+            <div className="absolute right-8 top-full mt-1 w-48 bg-papier border border-trait rounded-[var(--r-md)] shadow-lg p-1.5 z-30 flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  store.archiverDossier(dossier.id, 'refuse');
+                  setArchiveMenuOpen(false);
+                  onBack();
+                }}
+                className="text-left px-2.5 py-1.5 rounded-[var(--r-sm)] text-xs font-medium text-brique hover:bg-red-50 transition-colors cursor-pointer"
+              >
+                Classer comme Refusé
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  store.archiverDossier(dossier.id, 'abandonne');
+                  setArchiveMenuOpen(false);
+                  onBack();
+                }}
+                className="text-left px-2.5 py-1.5 rounded-[var(--r-sm)] text-xs font-medium text-encre-80 hover:bg-brume transition-colors cursor-pointer"
+              >
+                Classer comme Abandonné
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onBack}
+            className="p-1 rounded-[var(--r-sm)] text-encre-60 hover:bg-brume hover:text-encre cursor-pointer"
+            aria-label="Fermer le dossier"
+          >
+            <X size={16} />
+          </button>
+        </div>
       </div>
 
       {/* Header */}

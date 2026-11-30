@@ -16,7 +16,21 @@ import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Pill } from '../ui/Pill';
 import { FinancementBadge, FinancementSelector } from '../ui/FinancementTag';
-import { CheckCircle2, Clock, TrendingUp, AlertTriangle, X, ChevronRight, Calculator } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  TrendingUp,
+  AlertTriangle,
+  X,
+  ChevronRight,
+  Calculator,
+  BarChart3,
+  Home,
+  Circle,
+  Lock,
+  FolderKanban,
+  Wallet,
+} from 'lucide-react';
 
 // ---- Simulator ----
 interface SimState {
@@ -102,9 +116,9 @@ function SimulerTab() {
         <FinancementSelector value={typeFinancement} onChange={handleTypeChange} />
       </Card>
 
-      <div ref={formRef} className="grid grid-cols-1 md:grid-cols-12 gap-6">
+      <div ref={formRef} className="grid grid-cols-1 @2xl:grid-cols-12 gap-6">
         {/* Left: Form */}
-        <Card variant="flat" className="gsap-item md:col-span-7 p-5 flex flex-col gap-4">
+        <Card variant="flat" className="gsap-item @2xl:col-span-7 p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-encre">
               2 · Paramètres · {meta.shortLabel}
@@ -125,7 +139,7 @@ function SimulerTab() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 @md:grid-cols-2 gap-4">
             <Field label="Revenus nets mensuels (€)" htmlFor={`${id}-rev`}>
               <input
                 id={`${id}-rev`}
@@ -194,7 +208,7 @@ function SimulerTab() {
         </Card>
 
       {/* Right: Results */}
-      <div className="md:col-span-5 flex flex-col gap-4">
+      <div className="@2xl:col-span-5 flex flex-col gap-4">
         {hasData ? (
           <Card variant="raised" className="gsap-item p-5 flex flex-col gap-4">
             <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide">
@@ -398,8 +412,8 @@ function OpportunitesTab() {
         </div>
 
         {open && (
-          <div className="mt-5 border-t border-trait pt-5 grid grid-cols-1 md:grid-cols-12 gap-6">
-            <div className="md:col-span-7 flex flex-col gap-0 relative">
+          <div className="mt-5 border-t border-trait pt-5 grid grid-cols-1 @2xl:grid-cols-12 gap-6">
+            <div className="@2xl:col-span-7 flex flex-col gap-0 relative">
               <div className="absolute left-3 top-5 bottom-5 w-0.5 bg-trait" />
               {JALONS_APPORTEUR.map((j, i) => {
                 const done = i < activeJalon;
@@ -439,7 +453,7 @@ function OpportunitesTab() {
               })}
             </div>
 
-            <div className="md:col-span-5 flex flex-col justify-between gap-3">
+            <div className="@2xl:col-span-5 flex flex-col justify-between gap-3">
               <div className="p-4 bg-lagon-pale rounded-[var(--r-md)]">
                 <p className="text-xs font-semibold text-lagon mb-1">
                   Ce que fait le cabinet en ce moment
@@ -567,11 +581,11 @@ function CommissionCard() {
 
 function RemunerationTab() {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-8">
-      <div className="md:col-span-7">
+    <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-6 pb-8">
+      <div className="@2xl:col-span-7">
         <CommissionCard />
       </div>
-      <div className="md:col-span-5">
+      <div className="@2xl:col-span-5">
         <Card variant="flat" className="gsap-item p-5">
           <p className="text-sm font-semibold text-encre mb-2">Règle R3 — Commission due</p>
           <p className="text-xs text-encre-60 leading-relaxed">
@@ -583,37 +597,402 @@ function RemunerationTab() {
   );
 }
 
-// ---- ApporteurCompact (responsive preview card inside stage) ----
-function ApporteurCompact() {
+// ---- ApporteurCompact (interactive mobile phone UI driven by Zustand state) ----
+function ApporteurCompact({
+  initialTab = 'opportunites',
+}: {
+  initialTab?: 'simuler' | 'opportunites' | 'remuneration';
+}) {
   const dossier = useDossierStore((s) => s.dossier);
+  const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
+  const creerOpportuniteApporteur = useDossierStore((s) => s.creerOpportuniteApporteur);
+  const simulerPaiementCabinet = useDossierStore((s) => s.simulerPaiementCabinet);
+
+  const [tab, setTab] = useState<'simuler' | 'opportunites' | 'remuneration'>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
+  const simType: FinancementType = dossier.typeFinancement ?? 'immobilier';
+  const [revStr, setRevStr] = useState('5410');
+  const [prixStr, setPrixStr] = useState('332000');
+  const [apportStr, setApportStr] = useState('50400');
+  const [dureeStr, setDureeStr] = useState('25');
+  const [clientNom, setClientNom] = useState(dossier.clients.join(' & '));
+  const [createdBanner, setCreatedBanner] = useState(false);
+
   const jalonIdx = JALONS_APPORTEUR.findIndex((j) =>
     j.etapesInternes.some((e) => e >= dossier.etape)
   );
   const activeJalon = Math.max(0, jalonIdx === -1 ? JALONS_APPORTEUR.length - 1 : jalonIdx);
+  const meta = getFinancementMeta(simType);
+
+  const rev = parseFloat(revStr) || 0;
+  const prix = parseFloat(prixStr) || 0;
+  const apport = parseFloat(apportStr) || 0;
+  const duree = parseInt(dureeStr, 10) || meta.dureeDefautAns;
+  const capital = Math.max(0, prix - apport);
+  const rawMens = capital > 0 ? mensualite(capital, meta.tauxIndicatif, duree * 12) : 0;
+  const mens = Number.isFinite(rawMens) ? rawMens : 0;
+  const tEndettement = rev > 0 ? tauxEndettement(mens, rev) : 0;
+  const r3Ok = R3_commissionDue(dossier);
+
+  const handleSelectType = (next: FinancementType) => {
+    setTypeFinancement(next, 'Théo Marchetti');
+    const nextMeta = getFinancementMeta(next);
+    setDureeStr(String(nextMeta.dureeDefautAns));
+  };
+
+  const handleCreateOpp = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    creerOpportuniteApporteur(
+      clientNom.trim() || 'Camille & Yanis Lefèvre',
+      capital > 0 ? capital : dossier.montant,
+      apport,
+      duree * 12,
+      simType
+    );
+    setCreatedBanner(true);
+    setTimeout(() => {
+      setCreatedBanner(false);
+      setTab('opportunites');
+    }, 800);
+  };
 
   return (
-    <div className="h-full flex flex-col bg-papier text-xs overflow-y-auto p-3.5 gap-3">
-      <div>
-        <p className="font-bold text-encre text-sm">Portail Apporteur</p>
-        <p className="text-[11px] text-encre-60">Théo Marchetti</p>
-      </div>
-
-      <div className="bg-brume rounded-[var(--r-sm)] p-2.5 flex items-center justify-between border border-trait">
-        <span className="text-[11px] text-encre-60">Simulation Lefèvre</span>
-        <span className="text-[11px] font-semibold text-lagon num">1 384 €/mois</span>
-      </div>
-
-      <div className="p-2.5 rounded-[var(--r-sm)] border border-trait flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-encre">Dossier Lefèvre</span>
-          <Pill variant="en-cours" className="text-[10px]">
-            {JALONS_APPORTEUR[activeJalon]?.label}
-          </Pill>
+    <div className="h-full flex flex-col bg-papier text-xs overflow-hidden">
+      {/* Mobile Header */}
+      <div className="px-3.5 pt-2 pb-2 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-1.5">
+          <BarChart3 size={14} className="text-lagon" />
+          <span className="font-display font-bold text-sm text-encre">
+            seuil <span className="text-lagon">.</span>
+          </span>
         </div>
-        <FinancementBadge type={dossier.typeFinancement} compact />
+        <span className="w-6 h-6 rounded-full bg-amber-50 border border-amber-200/70 text-ambre text-[10px] font-bold flex items-center justify-center">
+          TM
+        </span>
       </div>
 
-      <p className="mt-auto text-[11px] text-lagon font-medium">Cliquer pour ouvrir le portail →</p>
+      {/* Greeting + Tabs */}
+      <div className="px-3.5 pb-2.5 shrink-0">
+        <p className="text-[10px] font-medium text-lagon">Horizon Immobilier</p>
+        <p className="font-display font-bold text-base text-encre leading-tight">Bonjour Théo.</p>
+        <p className="text-[10px] text-encre-60 mt-0.5">Vos projets entre de bonnes mains.</p>
+
+        <div className="mt-2.5 flex items-center gap-1 bg-brume rounded-full p-0.5">
+          {(['simuler', 'opportunites', 'remuneration'] as const).map((t) => {
+            const labels = { simuler: 'Simuler', opportunites: 'Opportunités', remuneration: 'Rémunération' };
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTab(t);
+                }}
+                className={`flex-1 py-1 px-1.5 rounded-full text-[10px] font-medium transition-colors cursor-pointer truncate ${
+                  tab === t ? 'bg-papier text-encre shadow-xs' : 'text-encre-60 hover:text-encre'
+                }`}
+              >
+                {labels[t]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3 flex flex-col gap-2.5">
+        {tab === 'simuler' && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex flex-col gap-2.5"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] font-semibold text-lagon uppercase tracking-wide">
+                1 · Financement
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setRevStr(String(meta.exemple.revenus));
+                  setPrixStr(String(meta.exemple.prix));
+                  setApportStr(String(meta.exemple.apport));
+                  setDureeStr(String(meta.exemple.duree));
+                }}
+                className="text-[10px] text-lagon font-medium hover:underline cursor-pointer"
+              >
+                {meta.exemple.label}
+              </button>
+            </div>
+
+            <FinancementSelector
+              variant="pills"
+              value={simType}
+              onChange={handleSelectType}
+            />
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] text-encre-60">Revenus / mois</span>
+                <input
+                  type="number"
+                  value={revStr}
+                  onChange={(e) => setRevStr(e.target.value)}
+                  className="px-2 py-1 text-[11px] rounded-[var(--r-sm)] border border-trait bg-papier text-encre num focus:outline-none focus:border-lagon"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] text-encre-60">{meta.montantLabel}</span>
+                <input
+                  type="number"
+                  value={prixStr}
+                  onChange={(e) => setPrixStr(e.target.value)}
+                  className="px-2 py-1 text-[11px] rounded-[var(--r-sm)] border border-trait bg-papier text-encre num focus:outline-none focus:border-lagon"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] text-encre-60">Apport (€)</span>
+                <input
+                  type="number"
+                  value={apportStr}
+                  onChange={(e) => setApportStr(e.target.value)}
+                  className="px-2 py-1 text-[11px] rounded-[var(--r-sm)] border border-trait bg-papier text-encre num focus:outline-none focus:border-lagon"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] text-encre-60">Durée (ans)</span>
+                <input
+                  type="number"
+                  min={meta.dureeMinAns}
+                  max={meta.dureeMaxAns}
+                  value={dureeStr}
+                  onChange={(e) => setDureeStr(e.target.value)}
+                  className="px-2 py-1 text-[11px] rounded-[var(--r-sm)] border border-trait bg-papier text-encre num focus:outline-none focus:border-lagon"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-[var(--r-md)] bg-brume/60 border border-trait p-2.5 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[9px] text-encre-60">Mensualité estimée</p>
+                <p className="text-sm font-bold text-lagon num">{formatEuros(mens)}/m</p>
+              </div>
+              <div className="text-right">
+                <p className="text-[9px] text-encre-60">Endettement</p>
+                <p
+                  className={`text-xs font-bold num ${
+                    tEndettement <= 0.35 ? 'text-sauge' : 'text-ambre'
+                  }`}
+                >
+                  {formatPct(tEndettement)}
+                </p>
+              </div>
+            </div>
+
+            <label className="flex flex-col gap-0.5">
+              <span className="text-[9px] text-encre-60">Client(s)</span>
+              <input
+                type="text"
+                value={clientNom}
+                onChange={(e) => setClientNom(e.target.value)}
+                className="px-2 py-1 text-[11px] rounded-[var(--r-sm)] border border-trait bg-papier text-encre focus:outline-none focus:border-lagon"
+              />
+            </label>
+
+            <button
+              type="button"
+              onClick={handleCreateOpp}
+              className="w-full py-2 px-3 rounded-[var(--r-md)] bg-lagon hover:bg-lagon-fonce text-white text-[11px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              {createdBanner ? (
+                <>
+                  <CheckCircle2 size={13} />
+                  Opportunité envoyée !
+                </>
+              ) : (
+                <>
+                  Créer l&apos;opportunité
+                  <ChevronRight size={13} />
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {tab === 'opportunites' && (
+          <>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-encre">Vos opportunités</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-brume text-encre-60 text-[10px] font-semibold num">
+                3
+              </span>
+            </div>
+
+            <div className="rounded-[var(--r-md)] bg-lagon-pale/45 border border-lagon/25 p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="w-6 h-6 rounded-[var(--r-sm)] bg-papier border border-lagon/20 flex items-center justify-center text-lagon">
+                  <Home size={12} />
+                </span>
+                <span className="text-[10px] font-semibold text-lagon">
+                  {JALONS_APPORTEUR[activeJalon]?.label}
+                </span>
+              </div>
+
+              <div>
+                <p className="font-display font-bold text-sm text-encre leading-snug">
+                  {dossier.clients.join(' et ')}
+                </p>
+                <p className="text-[10px] text-encre-60 mt-0.5">
+                  {getFinancementMeta(dossier.typeFinancement ?? 'immobilier').shortLabel} · {formatEuros(dossier.montant)}
+                </p>
+              </div>
+
+              <FinancementBadge type={dossier.typeFinancement} compact />
+
+              <div className="bg-papier rounded-[var(--r-sm)] px-2.5 py-1.5 flex items-center justify-between border border-trait/70">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-5 h-5 rounded-full bg-brume text-encre text-[9px] font-bold flex items-center justify-center shrink-0">
+                    NB
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold text-encre truncate">Nadia Benali</p>
+                    <p className="text-[9px] text-encre-60 truncate">Votre contact au cabinet</p>
+                  </div>
+                </div>
+                <CheckCircle2 size={12} className="text-sauge shrink-0" />
+              </div>
+            </div>
+
+            <div className="pt-1">
+              <p className="text-[11px] font-semibold text-encre mb-1.5">Le projet avance</p>
+              <div className="flex flex-col gap-1.5">
+                {JALONS_APPORTEUR.slice(0, 4).map((jalon, i) => {
+                  const done = i < activeJalon;
+                  const current = i === activeJalon;
+                  return (
+                    <div key={jalon.label} className="flex items-center gap-2">
+                      {done ? (
+                        <CheckCircle2 size={13} className="text-sauge shrink-0" />
+                      ) : current ? (
+                        <Circle size={13} className="text-lagon shrink-0" />
+                      ) : (
+                        <Circle size={13} className="text-trait shrink-0" />
+                      )}
+                      <span
+                        className={`text-[10px] truncate flex-1 ${
+                          done || current ? 'font-medium text-encre' : 'text-encre-60'
+                        }`}
+                      >
+                        {jalon.label}
+                      </span>
+                      <span className="text-[9px] text-encre-60 shrink-0">
+                        {done ? 'Confirmée' : current ? 'En cours' : ''}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === 'remuneration' && (
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2.5">
+            <div className="rounded-[var(--r-md)] border border-trait bg-brume/40 p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-encre">
+                  Prime {dossier.clients[0]?.split(' ')[1] ?? 'Lefèvre'}
+                </span>
+                <span className="text-xs font-bold text-encre num">
+                  {formatEuros(dossier.commission?.montant ?? 1400)}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px]">
+                {r3Ok ? (
+                  <>
+                    <CheckCircle2 size={12} className="text-sauge shrink-0" />
+                    <span className="font-medium text-sauge">
+                      {dossier.commission?.etat === 'versee'
+                        ? 'Rémunération versée'
+                        : 'Cabinet payé · R3 débloquée'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Lock size={12} className="text-ambre shrink-0" />
+                    <span className="text-encre-60">R3 : versée après paiement cabinet</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {!r3Ok && (
+              <button
+                type="button"
+                onClick={() => simulerPaiementCabinet('cabinet-paye')}
+                className="w-full py-2 px-3 rounded-[var(--r-md)] border border-lagon/30 bg-lagon-pale/50 hover:bg-lagon-pale text-lagon text-[10px] font-semibold transition-colors cursor-pointer"
+              >
+                Simuler paiement cabinet (R3)
+              </button>
+            )}
+            {r3Ok && dossier.commission?.etat !== 'versee' && (
+              <button
+                type="button"
+                onClick={() => simulerPaiementCabinet('versee')}
+                className="w-full py-2 px-3 rounded-[var(--r-md)] bg-sauge hover:bg-sauge/90 text-white text-[10px] font-semibold transition-colors cursor-pointer"
+              >
+                Verser la rémunération
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Nav */}
+      <div className="border-t border-trait bg-papier px-3 py-1.5 flex items-center justify-around shrink-0">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('simuler');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'simuler' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <Calculator size={13} />
+          Simuler
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('opportunites');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'opportunites' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <FolderKanban size={13} />
+          Projets
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('remuneration');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'remuneration' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <Wallet size={13} />
+          Prime
+        </button>
+      </div>
     </div>
   );
 }
@@ -621,10 +1000,16 @@ function ApporteurCompact() {
 // ---- ApporteurApp ----
 interface ApporteurAppProps {
   compact?: boolean;
+  initialTab?: 'simuler' | 'opportunites' | 'remuneration';
 }
 
-export function ApporteurApp({ compact }: ApporteurAppProps) {
-  const [tab, setTab] = useState<'simuler' | 'opportunites' | 'remuneration'>('simuler');
+export function ApporteurApp({ compact, initialTab = 'simuler' }: ApporteurAppProps) {
+  const [tab, setTab] = useState<'simuler' | 'opportunites' | 'remuneration'>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
   const reducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -655,10 +1040,10 @@ export function ApporteurApp({ compact }: ApporteurAppProps) {
     { scope: containerRef, dependencies: [tab, compact, reducedMotion] }
   );
 
-  if (compact) return <ApporteurCompact />;
+  if (compact) return <ApporteurCompact initialTab={initialTab} />;
 
   return (
-    <div ref={containerRef} className="h-full flex flex-col bg-brume overflow-hidden">
+    <div ref={containerRef} className="@container h-full flex flex-col bg-brume overflow-hidden">
       {/* Responsive Web Header */}
       <header className="bg-papier border-b border-trait shrink-0">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">

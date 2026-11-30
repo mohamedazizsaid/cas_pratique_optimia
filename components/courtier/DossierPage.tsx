@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import clsx from 'clsx';
 import { gsap, useGSAP } from '../../lib/gsap/register';
 import { D, E } from '../../lib/gsap/tokens';
@@ -377,9 +377,10 @@ function BankComparator({
 interface DossierPageProps {
   dossierId: string;
   onBack: () => void;
+  initialTab?: 'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique';
 }
 
-export function DossierPage({ dossierId, onBack }: DossierPageProps) {
+export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: DossierPageProps) {
   const store = useDossierStore();
   // Résoudre le dossier depuis le store (Lefèvre = dossier fil rouge, sinon chercher dans portfolio)
   const dossier =
@@ -387,8 +388,12 @@ export function DossierPage({ dossierId, onBack }: DossierPageProps) {
       ? store.dossier
       : (store.portfolio.find((d) => d.id === dossierId) ?? store.dossier);
   const [tab, setTab] = useState<'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique'>(
-    'analyse'
+    initialTab
   );
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [activeSource, setActiveSource] = useState<string | undefined>();
   const [showRelance, setShowRelance] = useState(false);
 
@@ -535,11 +540,11 @@ export function DossierPage({ dossierId, onBack }: DossierPageProps) {
                   Aucune lecture IA en attente sur ce dossier.
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                  <div className="lg:col-span-6">
+                <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-5 items-start">
+                  <div className="@2xl:col-span-6">
                     <StatementViewer activeRef={activeSource} clients={dossier.clients} />
                   </div>
-                  <div className="lg:col-span-6 flex flex-col gap-3">
+                  <div className="@2xl:col-span-6 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-encre">Lecture de l&apos;IA</span>
                       <span className="text-xs text-encre-60 num">

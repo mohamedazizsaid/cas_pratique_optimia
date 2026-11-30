@@ -11,7 +11,20 @@ import { Button } from '../ui/Button';
 import { Pill } from '../ui/Pill';
 import { FinancementBadge, FinancementSelector } from '../ui/FinancementTag';
 import { getFinancementMeta } from '../../lib/domain/financement';
-import { Camera, Upload, CheckCircle2, AlertTriangle, Clock, FileText, X } from 'lucide-react';
+import {
+  Camera,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  FileText,
+  X,
+  BarChart3,
+  ShieldCheck,
+  Check,
+  FolderOpen,
+  Home,
+} from 'lucide-react';
 import type { Piece } from '../../lib/domain/types';
 
 // ---- SimpleProgress ----
@@ -343,7 +356,7 @@ function PiecesTab({ onUpload }: { onUpload: (p: Piece) => void }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-8">
+    <div className="grid grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-3 gap-6 pb-8">
       {groups.map((g) => (
         <div key={g.label} className="flex flex-col gap-2.5">
           <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide px-1">
@@ -382,9 +395,9 @@ function DossierTab({
   const mandatPretASigner = dossier.avis.statut === 'valide' && (dossier.mandat.statut === 'envoye' || dossier.mandat.statut === 'disponible');
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-8">
+    <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-6 pb-8">
       {/* Left: Timeline */}
-      <div className="md:col-span-7 flex flex-col gap-4">
+      <div className="@2xl:col-span-7 flex flex-col gap-4">
         <Card variant="raised" className="gsap-item p-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -457,7 +470,7 @@ function DossierTab({
       </div>
 
       {/* Right: Urgent action, Mandat & Advisor */}
-      <div className="md:col-span-5 flex flex-col gap-4">
+      <div className="@2xl:col-span-5 flex flex-col gap-4">
         {mandatPretASigner && (
           <Card variant="raised" className="gsap-item p-4 border-lagon/40 bg-lagon-pale/40">
             <p className="text-sm font-semibold text-lagon">Mandat de courtage prêt (R1)</p>
@@ -547,49 +560,302 @@ function DossierTab({
   );
 }
 
-// ---- ClientCompact (responsive preview card inside stage) ----
-function ClientCompact() {
+// ---- ClientCompact (interactive mobile phone UI driven by Zustand state) ----
+function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'pieces' }) {
   const dossier = useDossierStore((s) => s.dossier);
+  const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
+  const deposerLotInitialClient = useDossierStore((s) => s.deposerLotInitialClient);
+  const deposerPieceClient = useDossierStore((s) => s.deposerPieceClient);
+  const signerMandatClient = useDossierStore((s) => s.signerMandatClient);
+
+  const [tab, setTab] = useState<'dossier' | 'pieces'>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback(null), 1600);
+  };
+
   const illisible = dossier.pieces.find((p) => p.etat === 'illisible');
+  const piecesList = dossier.pieces.length > 0 ? dossier.pieces : PIECES_LEFEVRE;
+  const recuesCount = piecesList.filter((p) => p.etat === 'recue' || p.etat === 'validee').length;
+  const hasWaitingPieces = piecesList.some((p) => p.etat === 'a_deposer');
 
   const clientStep = STEPS_CLIENT.findIndex((s) =>
     s.etapesInternes.some((e) => e >= dossier.etape)
   );
   const activeIdx = Math.max(0, clientStep === -1 ? STEPS_CLIENT.length - 1 : clientStep);
+  const firstName = dossier.clients[0]?.split(' ')[0] ?? 'Camille';
 
   return (
-    <div className="h-full flex flex-col bg-papier text-xs overflow-y-auto p-3.5 gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="font-bold text-encre text-sm">Espace Client</p>
-          <p className="text-[11px] text-encre-60">Camille &amp; Yanis Lefèvre</p>
+    <div className="h-full flex flex-col bg-papier text-xs overflow-hidden">
+      {/* Mobile Header */}
+      <div className="px-3.5 pt-2 pb-2 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-1.5">
+          <BarChart3 size={14} className="text-lagon" />
+          <span className="font-display font-bold text-sm text-encre">
+            seuil <span className="text-lagon">.</span>
+          </span>
         </div>
-        <Pill variant="en-cours" className="text-[10px]">
-          {STEPS_CLIENT[activeIdx]?.label}
-        </Pill>
+        <span className="w-6 h-6 rounded-full bg-lagon-pale text-lagon text-[10px] font-bold flex items-center justify-center">
+          CL
+        </span>
       </div>
 
-      <div>
-        <FinancementBadge type={dossier.typeFinancement} compact />
-      </div>
-
-      <SimpleProgress currentEtape={dossier.etape} />
-
-      {illisible ? (
-        <div className="p-2.5 bg-red-50 rounded-[var(--r-sm)] border border-brique/20">
-          <div className="flex items-center gap-1.5 mb-0.5">
-            <AlertTriangle size={12} className="text-brique shrink-0" />
-            <span className="text-[11px] font-semibold text-brique">Action requise</span>
-          </div>
-          <p className="text-[11px] text-encre">Photo floue — relevé de Yanis</p>
-        </div>
-      ) : (
-        <div className="p-2.5 bg-brume rounded-[var(--r-sm)] border border-trait">
-          <p className="text-[11px] text-encre-80">Pièces à jour · Conseillère : Nadia Benali</p>
+      {/* Feedback toast inside phone */}
+      {feedback && (
+        <div className="mx-3.5 mb-2 px-2.5 py-1.5 rounded-[var(--r-sm)] bg-sauge text-white text-[10px] font-semibold flex items-center gap-1.5 shrink-0">
+          <CheckCircle2 size={12} />
+          {feedback}
         </div>
       )}
 
-      <p className="mt-auto text-[11px] text-lagon font-medium">Cliquer pour ouvrir l&apos;espace →</p>
+      {/* Scrollable Body */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3 flex flex-col gap-2.5">
+        {tab === 'dossier' ? (
+          <>
+            <div>
+              <p className="text-[10px] font-medium text-lagon">Votre projet à Nantes</p>
+              <p className="font-display font-bold text-base text-encre leading-tight">
+                Bonjour {firstName}.
+              </p>
+              <p className="text-[10px] text-encre-60 mt-0.5">
+                Un pas de plus vers votre financement.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="grid grid-cols-7 gap-1">
+                {STEPS_CLIENT.map((s, i) => (
+                  <span
+                    key={s.label}
+                    className={`h-1 rounded-full ${
+                      i <= activeIdx ? 'bg-lagon' : 'bg-trait'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-encre-60">
+                  Étape {activeIdx + 1} sur {STEPS_CLIENT.length} · {STEPS_CLIENT[activeIdx]?.label}
+                </span>
+              </div>
+            </div>
+
+            <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-1">
+              <span className="text-[9px] font-medium text-encre-60">Nature du projet</span>
+              <FinancementSelector
+                variant="pills"
+                value={dossier.typeFinancement ?? 'immobilier'}
+                onChange={(next) => {
+                  setTypeFinancement(next, dossier.clients.join(' & '));
+                  notify('Type de financement mis à jour');
+                }}
+              />
+            </div>
+
+            {illisible ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-[var(--r-md)] bg-red-50/70 border border-brique/30 p-3 flex flex-col gap-2"
+              >
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-brique">
+                  <AlertTriangle size={12} className="shrink-0" />
+                  À faire maintenant
+                </div>
+                <p className="font-display font-bold text-sm text-encre leading-snug">
+                  Une photo à reprendre
+                </p>
+                <p className="text-[10px] text-encre-80 leading-relaxed">
+                  Le relevé d&apos;octobre de {dossier.clients[1]?.split(' ')[0] ?? 'Yanis'} est flou.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deposerPieceClient(illisible.id);
+                    notify('Nouvelle photo nette envoyée !');
+                  }}
+                  className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Camera size={12} />
+                  Reprendre la photo →
+                </button>
+              </div>
+            ) : dossier.mandat.statut === 'disponible' ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-[var(--r-md)] bg-lagon-pale/50 border border-lagon/30 p-3 flex flex-col gap-2"
+              >
+                <span className="text-[10px] font-semibold text-lagon">Action requise</span>
+                <p className="font-display font-bold text-sm text-encre">Mandat prêt à signer</p>
+                <p className="text-[10px] text-encre-60">Votre avis de faisabilité est validé.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    signerMandatClient();
+                    notify('Mandat signé avec succès !');
+                  }}
+                  className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold transition-colors cursor-pointer"
+                >
+                  Signer le mandat →
+                </button>
+              </div>
+            ) : dossier.etape < 3 || hasWaitingPieces ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-[var(--r-md)] bg-lagon-pale/40 border border-lagon/25 p-3 flex flex-col gap-2"
+              >
+                <span className="text-[10px] font-semibold text-lagon">Premières pièces</span>
+                <p className="font-display font-bold text-sm text-encre">Déposer vos justificatifs</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deposerLotInitialClient();
+                    notify('Lot de pièces déposé !');
+                    setTab('pieces');
+                  }}
+                  className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Upload size={12} />
+                  Déposer mes pièces →
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-[var(--r-md)] bg-lagon-pale/35 border border-lagon/20 p-3 flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-encre">Nadia vous accompagne</p>
+                  <p className="text-[9px] text-encre-60">Aubépine Courtage</p>
+                </div>
+                <ShieldCheck size={16} className="text-lagon shrink-0" />
+              </div>
+            )}
+          </>
+        ) : (
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-encre">Vos pièces</span>
+              <span className="text-[10px] font-medium text-encre-60 num">
+                {recuesCount}/{piecesList.length} reçues
+              </span>
+            </div>
+
+            {(dossier.etape < 3 || hasWaitingPieces) && (
+              <button
+                type="button"
+                onClick={() => {
+                  deposerLotInitialClient();
+                  notify('Pièces déposées !');
+                }}
+                className="w-full py-1.5 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Upload size={12} />
+                Déposer le lot initial
+              </button>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              {piecesList.map((p) => {
+                const isBad = p.etat === 'illisible';
+                const isOk = p.etat === 'recue' || p.etat === 'validee';
+                const isWait = p.etat === 'a_deposer';
+                return (
+                  <div
+                    key={p.id}
+                    className={`rounded-[var(--r-sm)] px-2.5 py-2 border flex items-center justify-between gap-2 ${
+                      isBad
+                        ? 'bg-red-50/70 border-brique/30'
+                        : 'bg-papier border-trait'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText
+                        size={12}
+                        className={isBad ? 'text-brique shrink-0' : 'text-lagon shrink-0'}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold text-encre truncate">{p.libelle}</p>
+                        <p className={`text-[9px] ${isBad ? 'text-brique font-medium' : 'text-encre-60'}`}>
+                          {isBad ? 'À refaire' : isOk ? 'Reçu' : 'À déposer'}
+                        </p>
+                      </div>
+                    </div>
+                    {isBad ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deposerPieceClient(p.id);
+                          notify('Photo reprise avec succès !');
+                        }}
+                        className="px-2 py-1 rounded-[var(--r-sm)] bg-lagon text-white text-[9px] font-semibold shrink-0 cursor-pointer"
+                      >
+                        Reprendre
+                      </button>
+                    ) : isWait ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deposerPieceClient(p.id);
+                          notify('Pièce envoyée !');
+                        }}
+                        className="px-2 py-1 rounded-[var(--r-sm)] border border-trait bg-brume text-encre text-[9px] font-semibold shrink-0 hover:border-lagon cursor-pointer"
+                      >
+                        Déposer
+                      </button>
+                    ) : isOk ? (
+                      <Check size={12} className="text-sauge shrink-0" />
+                    ) : (
+                      <Clock size={12} className="text-encre-60 shrink-0" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="rounded-[var(--r-sm)] bg-lagon-pale/40 border border-lagon/20 p-2.5 flex items-center justify-between gap-2 mt-1">
+              <div>
+                <p className="text-[10px] font-semibold text-encre">Nadia vous accompagne</p>
+                <p className="text-[9px] text-encre-60">Aubépine Courtage</p>
+              </div>
+              <ShieldCheck size={14} className="text-lagon shrink-0" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mobile Bottom Nav */}
+      <div className="border-t border-trait bg-papier px-4 py-1.5 flex items-center justify-around shrink-0">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('dossier');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'dossier' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <Home size={13} />
+          Dossier
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('pieces');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'pieces' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <FolderOpen size={13} />
+          Pièces
+        </button>
+      </div>
     </div>
   );
 }
@@ -597,10 +863,16 @@ function ClientCompact() {
 // ---- ClientApp ----
 interface ClientAppProps {
   compact?: boolean;
+  initialTab?: 'dossier' | 'pieces';
 }
 
-export function ClientApp({ compact }: ClientAppProps) {
-  const [tab, setTab] = useState<'dossier' | 'pieces'>('dossier');
+export function ClientApp({ compact, initialTab = 'dossier' }: ClientAppProps) {
+  const [tab, setTab] = useState<'dossier' | 'pieces'>(initialTab);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
+    setTab(initialTab);
+  }
   const [uploadPiece, setUploadPiece] = useState<Piece | null>(null);
   const [showBatchUpload, setShowBatchUpload] = useState(false);
   const dossier = useDossierStore((s) => s.dossier);
@@ -634,10 +906,10 @@ export function ClientApp({ compact }: ClientAppProps) {
     { scope: containerRef, dependencies: [tab, compact, reducedMotion] }
   );
 
-  if (compact) return <ClientCompact />;
+  if (compact) return <ClientCompact initialTab={initialTab} />;
 
   return (
-    <div ref={containerRef} className="h-full flex flex-col bg-brume overflow-hidden">
+    <div ref={containerRef} className="@container h-full flex flex-col bg-brume overflow-hidden">
       {/* Responsive Web Header */}
       <header className="bg-papier border-b border-trait shrink-0">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-4">

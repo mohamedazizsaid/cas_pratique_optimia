@@ -49,7 +49,7 @@ function Sidebar({
   ];
 
   return (
-    <nav className="w-56 shrink-0 bg-papier border-r border-trait flex flex-col h-full">
+    <nav className="w-40 xl:w-52 shrink-0 bg-papier border-r border-trait flex flex-col h-full">
       {/* Brand */}
       <div className="px-5 pt-5 pb-4 flex items-center gap-2">
         <span className="text-lagon">
@@ -556,8 +556,8 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
           </div>
 
           {/* Top Grid: À faire maintenant + Radar de vigilance */}
-          <div className="gsap-block grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            <Card variant="raised" className="lg:col-span-7 xl:col-span-8 p-5">
+          <div className="gsap-block grid grid-cols-1 @2xl:grid-cols-12 gap-5 items-stretch">
+            <Card variant="raised" className="@2xl:col-span-7 @4xl:col-span-8 p-5">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-encre">À faire maintenant</h2>
@@ -573,7 +573,7 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
               />
             </Card>
 
-            <div className="lg:col-span-5 xl:col-span-4">
+            <div className="@2xl:col-span-5 @4xl:col-span-4">
               <VigilanceRadar onOpenDossier={onOpenDossier} />
             </div>
           </div>
@@ -871,12 +871,29 @@ function CourtierCompact() {
 // ---- CourtierApp (coquille) ----
 interface CourtierAppProps {
   compact?: boolean;
+  initialView?: 'dashboard' | 'dossiers' | 'regles' | 'dossier';
+  initialDossierTab?: 'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique';
 }
 
-export function CourtierApp({ compact }: CourtierAppProps) {
+export function CourtierApp({
+  compact,
+  initialView = 'dashboard',
+  initialDossierTab = 'analyse',
+}: CourtierAppProps) {
   const setOpenDossierInStore = useDossierStore((s) => s.setOpenDossier);
-  const [view, setView] = useState<'dashboard' | 'dossiers' | 'regles' | 'dossier'>('dashboard');
-  const [openDossierId, setOpenDossierId] = useState<string | null>(null);
+  const [view, setView] = useState<'dashboard' | 'dossiers' | 'regles' | 'dossier'>(initialView);
+  const [openDossierId, setOpenDossierId] = useState<string | null>(
+    initialView === 'dossier' ? 'lefevre' : null
+  );
+
+  useEffect(() => {
+    setView(initialView);
+    if (initialView === 'dossier') {
+      setOpenDossierId((prev) => prev ?? 'lefevre');
+    } else {
+      setOpenDossierId(null);
+    }
+  }, [initialView, initialDossierTab]);
 
   const handleOpenDossier = (id: string) => {
     setOpenDossierInStore(id);
@@ -893,10 +910,11 @@ export function CourtierApp({ compact }: CourtierAppProps) {
         todoCount={4}
         onSelect={(v) => setView(v as 'dashboard' | 'dossiers' | 'regles')}
       />
-      <main className="flex-1 overflow-hidden">
+      <main className="@container flex-1 min-w-0 overflow-hidden">
         {view === 'dossier' && openDossierId ? (
           <DossierPage
             dossierId={openDossierId}
+            initialTab={initialDossierTab}
             onBack={() => {
               setOpenDossierInStore(null);
               setView('dashboard');

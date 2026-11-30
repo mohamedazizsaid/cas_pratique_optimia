@@ -1,7 +1,7 @@
 'use client';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { Dossier, DomainEvent, FinancementType, Role } from '../domain/types';
+import type { Dossier, DomainEvent, FinancementType, Role, StepId } from '../domain/types';
 import { getFinancementMeta } from '../domain/financement';
 import { R1_peutEnvoyerMandat } from '../domain/rules';
 import { DOSSIER_LEFEVRE_INITIAL, DOSSIERS_PIPELINE, DOSSIERS_ARCHIVES } from '../data/dossiers';
@@ -10,12 +10,21 @@ import { PIECES_LEFEVRE } from '../data/pieces';
 import { STORAGE_KEY, STORAGE_VERSION } from './persist';
 import { BEATS } from './scenario';
 
+export interface QuestionnaireClientData {
+  situation: 'celibataire' | 'couple' | 'marie' | 'pacse';
+  typeBien: 'residence_principale' | 'residence_secondaire' | 'investissement_locatif' | 'rachat_pret';
+  revenus: number;
+  charges: number;
+  submittedAt?: string;
+}
+
 export interface DemoState {
   beat: number;
   dossier: Dossier;
   portfolio: Dossier[];
   archives: Dossier[];
   openDossierId: string | null;
+  questionnaireClient: QuestionnaireClientData | null;
   focus: Role | null;
   reducedMotion: boolean;
   events: DomainEvent[];
@@ -45,7 +54,9 @@ export interface DemoState {
   setOpenDossier: (id: string | null) => void;
   deposerLotInitialClient: () => void;
   deposerPieceClient: (pieceId: string) => void;
+  soumettreQuestionnaireClient: (data: Omit<QuestionnaireClientData, 'submittedAt'>) => void;
   signerMandatClient: () => void;
+  avancerEtape: (etape: StepId, actionLabel: string, qui?: string) => void;
   simulerPaiementCabinet: (etat: 'cabinet-paye' | 'versee') => void;
   setFocus: (role: Role | null) => void;
   setReducedMotion: (v: boolean) => void;
@@ -76,6 +87,7 @@ export const useDossierStore = create<DemoState>()(
       portfolio: DOSSIERS_PIPELINE,
       archives: DOSSIERS_ARCHIVES,
       openDossierId: null,
+      questionnaireClient: null,
       focus: null,
       reducedMotion: false,
       events: [],
@@ -103,6 +115,7 @@ export const useDossierStore = create<DemoState>()(
           dossier: { ...DOSSIER_LEFEVRE_INITIAL },
           portfolio: DOSSIERS_PIPELINE,
           openDossierId: null,
+          questionnaireClient: null,
           events: [],
           reducedMotion: false,
           focus: null,
@@ -184,6 +197,7 @@ export const useDossierStore = create<DemoState>()(
         set((s) => ({
           dossier: {
             ...s.dossier,
+            etape: s.dossier.etape < 4 ? 4 : s.dossier.etape,
             avis: { statut: 'valide', tauxEndettement: 0.299 },
             mandat: { statut: 'disponible' },
           },
@@ -324,6 +338,26 @@ export const useDossierStore = create<DemoState>()(
         });
       },
 
+      soumettreQuestionnaireClient: (data) => {
+        const now = new Intl.DateTimeFormat('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date());
+        set((s) => ({
+          questionnaireClient: { ...data, submittedAt: now },
+          dossier: {
+            ...s.dossier,
+            etape: s.dossier.etape < 2 ? 2 : s.dossier.etape,
+          },
+          events: addEvent(
+            s.events,
+            s.dossier.clients[0] ?? 'Camille Lefèvre',
+            'Questionnaire client complété',
+            `${data.revenus.toLocaleString('fr-FR')} € revenus · ${data.charges.toLocaleString('fr-FR')} € charges`
+          ),
+        }));
+      },
+
       signerMandatClient: () => {
         const { dossier } = get();
         if (dossier.avis.statut !== 'valide') return;
@@ -334,6 +368,16 @@ export const useDossierStore = create<DemoState>()(
             mandat: { statut: 'signe' },
           },
           events: addEvent(s.events, 'Camille Lefèvre', 'Mandat de courtage signé'),
+        }));
+      },
+
+      avancerEtape: (etape, actionLabel, qui = 'N. Benali') => {
+        set((s) => ({
+          dossier: {
+            ...s.dossier,
+            etape: s.dossier.etape < etape ? etape : s.dossier.etape,
+          },
+          events: addEvent(s.events, qui, actionLabel),
         }));
       },
 
@@ -390,6 +434,7 @@ export const useDossierStore = create<DemoState>()(
         dossier: s.dossier,
         portfolio: s.portfolio,
         openDossierId: s.openDossierId,
+        questionnaireClient: s.questionnaireClient,
         events: s.events,
         reducedMotion: s.reducedMotion,
       }),
@@ -398,6 +443,7 @@ export const useDossierStore = create<DemoState>()(
         return {
           beat: 0,
           dossier: { ...DOSSIER_LEFEVRE_INITIAL },
+          questionnaireClient: null,
           events: [],
           reducedMotion: false,
         };

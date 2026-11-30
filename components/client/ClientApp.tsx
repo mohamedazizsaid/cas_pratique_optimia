@@ -1,6 +1,6 @@
 'use client';
 import React, { useRef, useState } from 'react';
-import { useDossierStore } from '../../lib/store/dossier.store';
+import { useDossierStore, type QuestionnaireClientData } from '../../lib/store/dossier.store';
 import { PIECES_LEFEVRE } from '../../lib/data/pieces';
 import { STEPS_CLIENT } from '../../lib/domain/steps';
 import { gsap, useGSAP } from '../../lib/gsap/register';
@@ -24,6 +24,7 @@ import {
   Check,
   FolderOpen,
   Home,
+  ClipboardList,
 } from 'lucide-react';
 import type { Piece } from '../../lib/domain/types';
 
@@ -383,6 +384,7 @@ function DossierTab({
 }) {
   const dossier = useDossierStore((s) => s.dossier);
   const signerMandatClient = useDossierStore((s) => s.signerMandatClient);
+  const avancerEtape = useDossierStore((s) => s.avancerEtape);
   const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
   const finMeta = getFinancementMeta(dossier.typeFinancement);
 
@@ -483,6 +485,44 @@ function DossierTab({
           </Card>
         )}
 
+        {dossier.etape === 11 && (
+          <Card variant="raised" className="gsap-item p-4 border-lagon/40 bg-lagon-pale/40">
+            <p className="text-sm font-semibold text-lagon">Offre de prêt éditée</p>
+            <p className="text-xs text-encre-80 mt-1">
+              Banque Atlantique a édité votre offre officielle. Le délai légal de 10 jours démarre à réception.
+            </p>
+            <Button
+              variant="primary"
+              size="sm"
+              className="mt-3"
+              onClick={() =>
+                avancerEtape(12, 'Offre de prêt consultée et reçue', dossier.clients.join(' & '))
+              }
+            >
+              Accuser réception de l&apos;offre →
+            </Button>
+          </Card>
+        )}
+
+        {dossier.etape === 12 && (
+          <Card variant="raised" className="gsap-item p-4 border-lagon/40 bg-lagon-pale/40">
+            <p className="text-sm font-semibold text-lagon">Signature électronique disponible</p>
+            <p className="text-xs text-encre-80 mt-1">
+              Le délai de réflexion est écoulé. Vous pouvez signer votre offre de prêt.
+            </p>
+            <Button
+              variant="primary"
+              size="sm"
+              className="mt-3"
+              onClick={() =>
+                avancerEtape(13, 'Offre de prêt signée électroniquement', dossier.clients.join(' & '))
+              }
+            >
+              Signer électroniquement l&apos;offre →
+            </Button>
+          </Card>
+        )}
+
         {illisiblePiece && (
           <Card variant="flat" className="gsap-item p-4 border-brique/30 bg-red-50">
             <div className="flex items-center gap-2">
@@ -560,20 +600,214 @@ function DossierTab({
   );
 }
 
-// ---- ClientCompact (interactive mobile phone UI driven by Zustand state) ----
-function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'pieces' }) {
+const SITUATIONS: { id: QuestionnaireClientData['situation']; label: string }[] = [
+  { id: 'celibataire', label: 'Célibataire' },
+  { id: 'couple', label: 'En couple' },
+  { id: 'marie', label: 'Marié(e)' },
+  { id: 'pacse', label: 'Pacsé(e)' },
+];
+
+const TYPES_BIEN: { id: QuestionnaireClientData['typeBien']; label: string }[] = [
+  { id: 'residence_principale', label: 'Résidence principale' },
+  { id: 'residence_secondaire', label: 'Résidence secondaire' },
+  { id: 'investissement_locatif', label: 'Investissement locatif' },
+  { id: 'rachat_pret', label: 'Rachat de prêt' },
+];
+
+// ---- QuestionnaireTab (Full web view) ----
+function QuestionnaireTab({ onDone }: { onDone: () => void }) {
   const dossier = useDossierStore((s) => s.dossier);
+  const questionnaire = useDossierStore((s) => s.questionnaireClient);
+  const soumettre = useDossierStore((s) => s.soumettreQuestionnaireClient);
+
+  const [situation, setSituation] = useState<QuestionnaireClientData['situation']>(
+    questionnaire?.situation ?? (dossier.clients.length > 1 ? 'couple' : 'celibataire')
+  );
+  const [typeBien, setTypeBien] = useState<QuestionnaireClientData['typeBien']>(
+    questionnaire?.typeBien ?? 'residence_principale'
+  );
+  const [revenus, setRevenus] = useState<number>(questionnaire?.revenus ?? 5630);
+  const [charges, setCharges] = useState<number>(questionnaire?.charges ?? 210);
+  const [savedToast, setSavedToast] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    soumettre({ situation, typeBien, revenus, charges });
+    setSavedToast(true);
+    setTimeout(() => {
+      setSavedToast(false);
+      onDone();
+    }, 800);
+  };
+
+  return (
+    <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-6 pb-8">
+      <div className="@2xl:col-span-8">
+        <Card variant="raised" className="gsap-item p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <p className="text-xs font-semibold text-lagon uppercase tracking-wide">
+                Étape préalable · Profil &amp; projet
+              </p>
+              <h2 className="text-lg font-display font-bold text-encre mt-0.5">
+                Votre questionnaire projet
+              </h2>
+              <p className="text-xs text-encre-60 mt-1">
+                Ces informations permettent à Nadia Benali d&apos;adapter la liste des justificatifs demandés.
+              </p>
+            </div>
+            {questionnaire && (
+              <Pill variant="ok" className="text-[10px] shrink-0">
+                Complété ({questionnaire.submittedAt})
+              </Pill>
+            )}
+          </div>
+
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+            {/* Situation familiale */}
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-semibold text-encre-80">Situation familiale</label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {SITUATIONS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSituation(s.id)}
+                    className={`px-3 py-2 rounded-[var(--r-md)] border text-xs font-medium transition-colors cursor-pointer ${
+                      situation === s.id
+                        ? 'bg-lagon-pale border-lagon text-lagon font-semibold'
+                        : 'bg-papier border-trait text-encre-80 hover:bg-brume'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Nature du bien */}
+            <div className="flex flex-col gap-2">
+              <label className="text-xs font-semibold text-encre-80">Nature du projet / bien</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {TYPES_BIEN.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setTypeBien(b.id)}
+                    className={`px-3 py-2.5 rounded-[var(--r-md)] border text-xs font-medium text-left transition-colors cursor-pointer ${
+                      typeBien === b.id
+                        ? 'bg-lagon-pale border-lagon text-lagon font-semibold'
+                        : 'bg-papier border-trait text-encre-80 hover:bg-brume'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Revenus & charges */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-encre-80">Revenus nets mensuels du foyer (€)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={50}
+                  value={revenus}
+                  onChange={(e) => setRevenus(Math.max(0, Number(e.target.value)))}
+                  className="px-3 py-2 rounded-[var(--r-md)] border border-trait bg-brume/40 text-sm font-medium text-encre num focus:outline-none focus:ring-2 focus:ring-lagon/30"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-encre-80">Charges &amp; crédits en cours (€/mois)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={charges}
+                  onChange={(e) => setCharges(Math.max(0, Number(e.target.value)))}
+                  className="px-3 py-2 rounded-[var(--r-md)] border border-trait bg-brume/40 text-sm font-medium text-encre num focus:outline-none focus:ring-2 focus:ring-lagon/30"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-2 border-t border-trait">
+              {savedToast ? (
+                <span className="text-xs font-semibold text-sauge flex items-center gap-1.5">
+                  <CheckCircle2 size={15} />
+                  Questionnaire enregistré !
+                </span>
+              ) : (
+                <span className="text-[11px] text-encre-60">
+                  Données fictives pré-remplies depuis votre simulation.
+                </span>
+              )}
+              <Button type="submit" variant="primary" size="sm">
+                {questionnaire ? 'Mettre à jour et continuer →' : 'Valider le questionnaire →'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
+
+      {/* Right: Budget pré-rempli */}
+      <div className="@2xl:col-span-4 flex flex-col gap-4">
+        <Card variant="flat" className="gsap-item p-5 flex flex-col gap-3">
+          <p className="text-xs font-semibold text-encre-80 uppercase tracking-wide">
+            Budget pré-rempli
+          </p>
+          <div className="flex flex-col gap-2 text-xs">
+            <div className="flex items-center justify-between py-1.5 border-b border-trait/60">
+              <span className="text-encre-60">Montant du projet</span>
+              <span className="font-bold text-encre num">
+                {Math.round(dossier.montant).toLocaleString('fr-FR')} €
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-1.5 border-b border-trait/60">
+              <span className="text-encre-60">Apport personnel</span>
+              <span className="font-semibold text-encre num">
+                {Math.round(dossier.apport).toLocaleString('fr-FR')} €
+              </span>
+            </div>
+            <div className="flex items-center justify-between py-1.5">
+              <span className="text-encre-60">Durée souhaitée</span>
+              <span className="font-semibold text-encre num">
+                {Math.round(dossier.dureeMois / 12)} ans
+              </span>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ---- ClientCompact (interactive mobile phone UI driven by Zustand state) ----
+function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'questionnaire' | 'dossier' | 'pieces' }) {
+  const dossier = useDossierStore((s) => s.dossier);
+  const questionnaire = useDossierStore((s) => s.questionnaireClient);
+  const soumettreQuestionnaireClient = useDossierStore((s) => s.soumettreQuestionnaireClient);
   const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
   const deposerLotInitialClient = useDossierStore((s) => s.deposerLotInitialClient);
   const deposerPieceClient = useDossierStore((s) => s.deposerPieceClient);
   const signerMandatClient = useDossierStore((s) => s.signerMandatClient);
+  const avancerEtape = useDossierStore((s) => s.avancerEtape);
 
-  const [tab, setTab] = useState<'dossier' | 'pieces'>(initialTab);
+  const [tab, setTab] = useState<'questionnaire' | 'dossier' | 'pieces'>(initialTab);
   const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
   if (initialTab !== prevInitialTab) {
     setPrevInitialTab(initialTab);
     setTab(initialTab);
   }
+  const [situation, setSituation] = useState<QuestionnaireClientData['situation']>(
+    questionnaire?.situation ?? (dossier.clients.length > 1 ? 'couple' : 'celibataire')
+  );
+  const [typeBien, setTypeBien] = useState<QuestionnaireClientData['typeBien']>(
+    questionnaire?.typeBien ?? 'residence_principale'
+  );
+  const [revenus, setRevenus] = useState<number>(questionnaire?.revenus ?? 5630);
+  const [charges, setCharges] = useState<number>(questionnaire?.charges ?? 210);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const notify = (msg: string) => {
@@ -617,7 +851,99 @@ function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'p
 
       {/* Scrollable Body */}
       <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3 flex flex-col gap-2.5">
-        {tab === 'dossier' ? (
+        {tab === 'questionnaire' ? (
+          <div onClick={(e) => e.stopPropagation()} className="flex flex-col gap-2.5">
+            <div>
+              <p className="text-[10px] font-medium text-lagon">Étape préalable</p>
+              <p className="font-display font-bold text-base text-encre leading-tight">
+                Votre projet
+              </p>
+              <p className="text-[10px] text-encre-60 mt-0.5">
+                Complétez votre profil avant le dépôt des pièces.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold text-encre-80">Situation</span>
+              <div className="grid grid-cols-2 gap-1">
+                {SITUATIONS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSituation(s.id)}
+                    className={`py-1.5 px-2 rounded-[var(--r-sm)] border text-[10px] font-medium cursor-pointer ${
+                      situation === s.id
+                        ? 'bg-lagon-pale border-lagon text-lagon font-semibold'
+                        : 'bg-papier border-trait text-encre-80'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <span className="text-[9px] font-semibold text-encre-80">Nature du bien</span>
+              <div className="grid grid-cols-2 gap-1">
+                {TYPES_BIEN.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setTypeBien(b.id)}
+                    className={`py-1.5 px-2 rounded-[var(--r-sm)] border text-[10px] font-medium text-left truncate cursor-pointer ${
+                      typeBien === b.id
+                        ? 'bg-lagon-pale border-lagon text-lagon font-semibold'
+                        : 'bg-papier border-trait text-encre-80'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] font-medium text-encre-60">Revenus (€/m)</span>
+                <input
+                  type="number"
+                  value={revenus}
+                  onChange={(e) => setRevenus(Math.max(0, Number(e.target.value)))}
+                  className="px-2 py-1 rounded-[var(--r-sm)] border border-trait bg-brume/40 text-[11px] font-semibold text-encre num"
+                />
+              </label>
+              <label className="flex flex-col gap-0.5">
+                <span className="text-[9px] font-medium text-encre-60">Charges (€/m)</span>
+                <input
+                  type="number"
+                  value={charges}
+                  onChange={(e) => setCharges(Math.max(0, Number(e.target.value)))}
+                  className="px-2 py-1 rounded-[var(--r-sm)] border border-trait bg-brume/40 text-[11px] font-semibold text-encre num"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-[var(--r-sm)] bg-brume/70 border border-trait p-2 flex items-center justify-between text-[10px]">
+              <span className="text-encre-60">Budget pré-rempli</span>
+              <span className="font-bold text-encre num">
+                {Math.round(dossier.montant).toLocaleString('fr-FR')} €
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                soumettreQuestionnaireClient({ situation, typeBien, revenus, charges });
+                notify('Questionnaire validé !');
+                setTab('dossier');
+              }}
+              className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold transition-colors cursor-pointer"
+            >
+              {questionnaire ? 'Mettre à jour →' : 'Valider le questionnaire →'}
+            </button>
+          </div>
+        ) : tab === 'dossier' ? (
           <>
             <div>
               <p className="text-[10px] font-medium text-lagon">Votre projet à Nantes</p>
@@ -703,6 +1029,44 @@ function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'p
                   className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold transition-colors cursor-pointer"
                 >
                   Signer le mandat →
+                </button>
+              </div>
+            ) : dossier.etape === 11 ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-[var(--r-md)] bg-lagon-pale/50 border border-lagon/30 p-3 flex flex-col gap-2"
+              >
+                <span className="text-[10px] font-semibold text-lagon">Votre offre</span>
+                <p className="font-display font-bold text-sm text-encre">Offre de prêt éditée</p>
+                <p className="text-[10px] text-encre-60">Banque Atlantique · délai légal de 10 jours.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    avancerEtape(12, 'Offre de prêt consultée et reçue', dossier.clients.join(' & '));
+                    notify('Réception confirmée !');
+                  }}
+                  className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold transition-colors cursor-pointer"
+                >
+                  Accuser réception →
+                </button>
+              </div>
+            ) : dossier.etape === 12 ? (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="rounded-[var(--r-md)] bg-lagon-pale/50 border border-lagon/30 p-3 flex flex-col gap-2"
+              >
+                <span className="text-[10px] font-semibold text-lagon">Signature</span>
+                <p className="font-display font-bold text-sm text-encre">Signer votre offre de prêt</p>
+                <p className="text-[10px] text-encre-60">Délai de réflexion écoulé.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    avancerEtape(13, 'Offre de prêt signée électroniquement', dossier.clients.join(' & '));
+                    notify('Offre signée avec succès !');
+                  }}
+                  className="w-full py-2 px-2.5 rounded-[var(--r-sm)] bg-lagon hover:bg-lagon-fonce text-white text-[10px] font-semibold transition-colors cursor-pointer"
+                >
+                  Signer électroniquement →
                 </button>
               </div>
             ) : dossier.etape < 3 || hasWaitingPieces ? (
@@ -828,7 +1192,20 @@ function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'p
       </div>
 
       {/* Mobile Bottom Nav */}
-      <div className="border-t border-trait bg-papier px-4 py-1.5 flex items-center justify-around shrink-0">
+      <div className="border-t border-trait bg-papier px-3 py-1.5 flex items-center justify-around shrink-0">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTab('questionnaire');
+          }}
+          className={`flex flex-col items-center gap-0.5 text-[9px] font-medium cursor-pointer ${
+            tab === 'questionnaire' ? 'text-lagon' : 'text-encre-60'
+          }`}
+        >
+          <ClipboardList size={13} />
+          Projet
+        </button>
         <button
           type="button"
           onClick={(e) => {
@@ -863,11 +1240,11 @@ function ClientCompact({ initialTab = 'dossier' }: { initialTab?: 'dossier' | 'p
 // ---- ClientApp ----
 interface ClientAppProps {
   compact?: boolean;
-  initialTab?: 'dossier' | 'pieces';
+  initialTab?: 'questionnaire' | 'dossier' | 'pieces';
 }
 
 export function ClientApp({ compact, initialTab = 'dossier' }: ClientAppProps) {
-  const [tab, setTab] = useState<'dossier' | 'pieces'>(initialTab);
+  const [tab, setTab] = useState<'questionnaire' | 'dossier' | 'pieces'>(initialTab);
   const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
   if (initialTab !== prevInitialTab) {
     setPrevInitialTab(initialTab);
@@ -931,17 +1308,17 @@ export function ClientApp({ compact, initialTab = 'dossier' }: ClientAppProps) {
 
             {/* Responsive Navigation Tabs */}
             <nav className="flex items-center gap-1 bg-brume p-1 rounded-[var(--r-sm)] border border-trait">
-              {(['dossier', 'pieces'] as const).map((t) => (
+              {(['questionnaire', 'dossier', 'pieces'] as const).map((t) => (
                 <button
                   key={t}
                   onClick={() => setTab(t)}
-                  className={`px-4 py-1.5 rounded-[var(--r-xs)] text-xs font-medium transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-[var(--r-xs)] text-xs font-medium transition-colors cursor-pointer ${
                     tab === t
                       ? 'bg-papier text-lagon shadow-xs'
                       : 'text-encre-60 hover:text-encre'
                   }`}
                 >
-                  {t === 'dossier' ? 'Mon dossier' : 'Mes pièces'}
+                  {t === 'questionnaire' ? 'Questionnaire' : t === 'dossier' ? 'Mon dossier' : 'Mes pièces'}
                 </button>
               ))}
             </nav>
@@ -954,7 +1331,9 @@ export function ClientApp({ compact, initialTab = 'dossier' }: ClientAppProps) {
       {/* Responsive Main Content */}
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
-          {tab === 'dossier' ? (
+          {tab === 'questionnaire' ? (
+            <QuestionnaireTab onDone={() => setTab('dossier')} />
+          ) : tab === 'dossier' ? (
             <DossierTab
               onOpenUpload={setUploadPiece}
               onOpenBatchUpload={() => setShowBatchUpload(true)}

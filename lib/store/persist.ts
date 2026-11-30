@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'seuil:v1';
-export const STORAGE_VERSION = 4;
+export const STORAGE_VERSION = 5;
 
 export function clearStorage(): void {
   try {

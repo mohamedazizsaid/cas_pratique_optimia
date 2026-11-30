@@ -1,7 +1,7 @@
 export interface BeatPanelConfig {
   headline: string;
   apporteurTab: 'simuler' | 'opportunites' | 'remuneration';
-  clientTab: 'dossier' | 'pieces';
+  clientTab: 'questionnaire' | 'dossier' | 'pieces';
   courtierView: 'dashboard' | 'dossiers' | 'dossier';
   courtierTab: 'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique';
 }
@@ -17,7 +17,7 @@ export const BEAT_CONTENT: Record<string, BeatPanelConfig> = {
   E02: {
     headline: 'Le cabinet prend le relais immédiatement',
     apporteurTab: 'opportunites',
-    clientTab: 'dossier',
+    clientTab: 'questionnaire',
     courtierView: 'dashboard',
     courtierTab: 'synthese',
   },

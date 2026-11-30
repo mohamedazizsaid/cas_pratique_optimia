@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDossierStore } from '../../lib/store/dossier.store';
 import { PHASES, STEPS } from '../../lib/domain/steps';
 import { FINANCEMENT_META, FINANCEMENT_TYPES } from '../../lib/domain/financement';
@@ -27,6 +27,8 @@ import {
   Sparkles,
   HelpCircle,
   BarChart3,
+  TrendingUp,
+  Archive,
 } from 'lucide-react';
 import { DossierPage } from './DossierPage';
 import { RelancerModal } from './RelancerModal';
@@ -45,6 +47,7 @@ function Sidebar({
   const items = [
     { id: 'dashboard', label: "Aujourd'hui", icon: <Home size={16} />, badge: todoCount },
     { id: 'dossiers', label: 'Dossiers', icon: <Folder size={16} /> },
+    { id: 'pilotage', label: 'Pilotage KPI', icon: <TrendingUp size={16} /> },
     { id: 'regles', label: 'Règles du cabinet', icon: <ShieldCheck size={16} /> },
   ];
 
@@ -489,17 +492,18 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
     return matchType && matchSearch;
   });
 
-  const [formattedDate, setFormattedDate] = useState('Vendredi 27 novembre 2026');
-
-  useEffect(() => {
-    const dateLabel = new Intl.DateTimeFormat('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date());
-    setFormattedDate(dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1));
-  }, []);
+  const hydrated = useDossierStore((s) => s._hydrated);
+  const formattedDate = hydrated
+    ? (() => {
+        const d = new Intl.DateTimeFormat('fr-FR', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(new Date());
+        return d.charAt(0).toUpperCase() + d.slice(1);
+      })()
+    : 'Vendredi 27 novembre 2026';
 
   useGSAP(
     () => {
@@ -665,6 +669,8 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
 function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
   const portfolio = useDossierStore((s) => s.portfolio);
+  const archives = useDossierStore((s) => s.archives);
+  const [archiveMode, setArchiveMode] = useState<'actifs' | 'archives'>('actifs');
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -676,23 +682,26 @@ function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => vo
   const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
   const aSurveiller = allDossiers.filter((d) => d.vigilances.length >= 3).length;
 
-  const filteredDossiers = allDossiers.filter((d) => {
+  const sourceList = archiveMode === 'archives' ? archives : allDossiers;
+  const filteredDossiers = sourceList.filter((d) => {
     const matchType = finFilter === 'tous' || d.typeFinancement === finFilter;
     const q = search.trim().toLowerCase();
     const matchSearch = !q || d.clients.some((c) => c.toLowerCase().includes(q));
     return matchType && matchSearch;
   });
 
-  const [formattedDate, setFormattedDate] = useState('Vendredi 27 novembre 2026');
-  useEffect(() => {
-    const dateLabel = new Intl.DateTimeFormat('fr-FR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date());
-    setFormattedDate(dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1));
-  }, []);
+  const hydrated = useDossierStore((s) => s._hydrated);
+  const formattedDate = hydrated
+    ? (() => {
+        const d = new Intl.DateTimeFormat('fr-FR', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        }).format(new Date());
+        return d.charAt(0).toUpperCase() + d.slice(1);
+      })()
+    : 'Vendredi 27 novembre 2026';
 
   useGSAP(
     () => {
@@ -745,7 +754,32 @@ function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => vo
           <Card variant="raised" className="p-5 flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3">
-                <h2 className="text-sm font-semibold text-encre">Tous les dossiers</h2>
+                <div className="inline-flex items-center p-0.5 rounded-[var(--r-md)] bg-brume border border-trait">
+                  <button
+                    type="button"
+                    onClick={() => setArchiveMode('actifs')}
+                    className={`px-3 py-1 rounded-[var(--r-sm)] text-xs font-medium transition-colors cursor-pointer ${
+                      archiveMode === 'actifs'
+                        ? 'bg-papier text-encre shadow-xs'
+                        : 'text-encre-60 hover:text-encre'
+                    }`}
+                  >
+                    Actifs ({allDossiers.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveMode('archives')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--r-sm)] text-xs font-medium transition-colors cursor-pointer ${
+                      archiveMode === 'archives'
+                        ? 'bg-papier text-brique shadow-xs'
+                        : 'text-encre-60 hover:text-encre'
+                    }`}
+                  >
+                    <Archive size={12} />
+                    Archivés ({archives.length})
+                  </button>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par financement">
                   <button
                     type="button"
@@ -756,10 +790,10 @@ function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => vo
                         : 'bg-papier text-encre-60 border-trait hover:text-encre'
                     }`}
                   >
-                    Tous ({allDossiers.length})
+                    Tous ({sourceList.length})
                   </button>
                   {FINANCEMENT_TYPES.map((t) => {
-                    const count = allDossiers.filter((d) => d.typeFinancement === t).length;
+                    const count = sourceList.filter((d) => d.typeFinancement === t).length;
                     const active = finFilter === t;
                     return (
                       <button
@@ -792,18 +826,235 @@ function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => vo
                   />
                 </div>
                 <span className="px-2.5 py-1.5 rounded-[var(--r-md)] border border-trait bg-papier text-xs font-medium text-encre num whitespace-nowrap">
-                  {filteredDossiers.length} actifs
+                  {filteredDossiers.length} {archiveMode === 'archives' ? 'archivés' : 'actifs'}
                 </span>
               </div>
             </div>
 
-            <PipelineBoard
-              dossiers={filteredDossiers}
-              onOpenDossier={onOpenDossier}
-              animKey={`dossiers-${finFilter}-${search}`}
-              detailed
-            />
+            {archiveMode === 'archives' ? (
+              filteredDossiers.length === 0 ? (
+                <EmptyState message="Aucun dossier archivé ne correspond à ce filtre." />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  {filteredDossiers.map((d) => {
+                    const stepInfo = STEPS.find((s) => s.id === d.etape);
+                    const isRefus = d.id.includes('refuse') || d.vigilances.some((v) => v.toLowerCase().includes('refus'));
+                    return (
+                      <div
+                        key={d.id}
+                        className="rounded-[var(--r-md)] border border-trait bg-brume/40 p-4 flex flex-col gap-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-semibold text-encre">{d.clients.join(' & ')}</p>
+                            <p className="text-xs text-encre-60 mt-0.5">
+                              {formatEuros(d.montant)} · Apport {formatEuros(d.apport)}
+                            </p>
+                          </div>
+                          <Pill variant="bloque" className="text-[10px] shrink-0">
+                            {isRefus ? 'Refusé' : 'Abandonné'}
+                          </Pill>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FinancementBadge type={d.typeFinancement} compact />
+                          <span className="text-[11px] bg-papier border border-trait rounded-[var(--r-sm)] px-2 py-0.5 text-encre-80">
+                            Dernière étape : {d.etape} · {stepInfo?.label}
+                          </span>
+                        </div>
+
+                        {d.vigilances.length > 0 && (
+                          <div className="flex flex-col gap-1 pt-2 border-t border-trait/60">
+                            <span className="text-[10px] font-semibold text-encre-60 uppercase tracking-wide">
+                              Motifs enregistrés
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {d.vigilances.map((v) => (
+                                <span
+                                  key={v}
+                                  className="text-[11px] bg-red-50 border border-brique/25 text-brique px-2 py-0.5 rounded-[var(--r-sm)]"
+                                >
+                                  {v}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              <PipelineBoard
+                dossiers={filteredDossiers}
+                onOpenDossier={onOpenDossier}
+                animKey={`dossiers-${finFilter}-${search}`}
+                detailed
+              />
+            )}
           </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- PilotageView (Vue Dirigeant KPI) ----
+function PilotageView() {
+  const dossier = useDossierStore((s) => s.dossier);
+  const portfolio = useDossierStore((s) => s.portfolio);
+  const archives = useDossierStore((s) => s.archives);
+
+  const allActive = [dossier, ...portfolio];
+  const volumeTotal = allActive.reduce((sum, d) => sum + d.montant, 0);
+
+  const honorairesEncaisses = allActive
+    .filter((d) => d.facture?.payeParCabinet)
+    .reduce((sum, d) => sum + (d.facture?.montant ?? 0), 0);
+  const honorairesAttente = allActive
+    .filter((d) => d.facture && !d.facture.payeParCabinet)
+    .reduce((sum, d) => sum + (d.facture?.montant ?? 0), 0);
+
+  const commissionsVersees = allActive
+    .filter((d) => d.commission?.etat === 'versee')
+    .reduce((sum, d) => sum + (d.commission?.montant ?? 0), 0);
+  const commissionsDues = allActive
+    .filter((d) => d.commission && d.commission.etat !== 'versee')
+    .reduce((sum, d) => sum + (d.commission?.montant ?? 0), 0);
+
+  const delaiMoyenJours = Math.round(
+    allActive.reduce((sum, d) => sum + d.etape * 5, 0) / Math.max(1, allActive.length)
+  );
+  const tauxConversion = Math.round(
+    (allActive.length / Math.max(1, allActive.length + archives.length)) * 100
+  );
+
+  const buckets = [
+    { label: 'Qualification & Pièces (Étapes 1–5)', count: allActive.filter((d) => d.etape <= 5).length },
+    { label: 'Montage & Banques (Étapes 6–10)', count: allActive.filter((d) => d.etape >= 6 && d.etape <= 10).length },
+    { label: 'Offres & Clôture (Étapes 11–15)', count: allActive.filter((d) => d.etape >= 11).length },
+  ];
+
+  return (
+    <div className="flex flex-col h-full overflow-hidden bg-brume">
+      <TopBar sectionLabel="Pilotage KPI" />
+      <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-6">
+        <div className="max-w-6xl mx-auto flex flex-col gap-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs text-lagon font-semibold uppercase tracking-wide mb-1">
+                Vue Dirigeant · Aubépine Courtage
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-display font-bold text-encre leading-tight">
+                Pilotage du cabinet
+              </h1>
+              <p className="text-xs sm:text-sm text-encre-60 mt-1">
+                Chiffre d&apos;affaires, délais moyens et rémunérations apporteurs calculés en direct.
+              </p>
+            </div>
+            <Pill variant="ok" className="text-xs">
+              Transformation : {tauxConversion} % ({allActive.length} actifs / {archives.length} archivés)
+            </Pill>
+          </div>
+
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card variant="raised" className="p-4 flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-encre-60 uppercase tracking-wide">
+                Volume financé actif
+              </span>
+              <span className="text-2xl font-display font-bold text-encre num">
+                {formatEuros(volumeTotal)}
+              </span>
+              <span className="text-[11px] text-encre-60">
+                Sur {allActive.length} dossiers en cours
+              </span>
+            </Card>
+
+            <Card variant="raised" className="p-4 flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-encre-60 uppercase tracking-wide">
+                Honoraires cabinet
+              </span>
+              <span className="text-2xl font-display font-bold text-lagon num">
+                {formatEuros(honorairesEncaisses)}
+              </span>
+              <span className="text-[11px] text-encre-60 num">
+                Encaissés · {formatEuros(honorairesAttente)} en attente
+              </span>
+            </Card>
+
+            <Card variant="raised" className="p-4 flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-encre-60 uppercase tracking-wide">
+                Rémunérations apporteurs
+              </span>
+              <span className="text-2xl font-display font-bold text-encre num">
+                {formatEuros(commissionsDues + commissionsVersees)}
+              </span>
+              <span className="text-[11px] text-encre-60 num">
+                {formatEuros(commissionsVersees)} versées · {formatEuros(commissionsDues)} dues/est.
+              </span>
+            </Card>
+
+            <Card variant="raised" className="p-4 flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-encre-60 uppercase tracking-wide">
+                Délai moyen simulé
+              </span>
+              <span className="text-2xl font-display font-bold text-encre num">
+                {delaiMoyenJours} jours
+              </span>
+              <span className="text-[11px] text-encre-60">
+                Avancement moyen du pipeline
+              </span>
+            </Card>
+          </div>
+
+          {/* Répartition par phase & Financement */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <Card variant="raised" className="p-5 flex flex-col gap-4">
+              <h2 className="text-sm font-semibold text-encre">Dossiers actifs par tranche d&apos;étapes</h2>
+              <div className="flex flex-col gap-3">
+                {buckets.map((b) => {
+                  const pct = Math.round((b.count / Math.max(1, allActive.length)) * 100);
+                  return (
+                    <div key={b.label} className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-encre-80 font-medium">{b.label}</span>
+                        <span className="font-bold text-encre num">
+                          {b.count} ({pct} %)
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-brume overflow-hidden">
+                        <div className="h-full bg-lagon rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            <Card variant="raised" className="p-5 flex flex-col gap-4">
+              <h2 className="text-sm font-semibold text-encre">Répartition par nature de financement</h2>
+              <div className="flex flex-col gap-3">
+                {FINANCEMENT_TYPES.map((t) => {
+                  const list = allActive.filter((d) => d.typeFinancement === t);
+                  const vol = list.reduce((s, d) => s + d.montant, 0);
+                  return (
+                    <div
+                      key={t}
+                      className="flex items-center justify-between p-3 rounded-[var(--r-md)] bg-brume/50 border border-trait"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <FinancementBadge type={t} compact />
+                        <span className="text-xs text-encre-60 num">{list.length} dossiers</span>
+                      </div>
+                      <span className="text-sm font-bold text-encre num">{formatEuros(vol)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
         </div>
       </div>
     </div>
@@ -871,7 +1122,7 @@ function CourtierCompact() {
 // ---- CourtierApp (coquille) ----
 interface CourtierAppProps {
   compact?: boolean;
-  initialView?: 'dashboard' | 'dossiers' | 'regles' | 'dossier';
+  initialView?: 'dashboard' | 'dossiers' | 'pilotage' | 'regles' | 'dossier';
   initialDossierTab?: 'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique';
 }
 
@@ -881,19 +1132,22 @@ export function CourtierApp({
   initialDossierTab = 'analyse',
 }: CourtierAppProps) {
   const setOpenDossierInStore = useDossierStore((s) => s.setOpenDossier);
-  const [view, setView] = useState<'dashboard' | 'dossiers' | 'regles' | 'dossier'>(initialView);
+  const [view, setView] = useState<'dashboard' | 'dossiers' | 'pilotage' | 'regles' | 'dossier'>(initialView);
   const [openDossierId, setOpenDossierId] = useState<string | null>(
     initialView === 'dossier' ? 'lefevre' : null
   );
-
-  useEffect(() => {
+  const [prevInitialView, setPrevInitialView] = useState(initialView);
+  const [prevInitialTab, setPrevInitialTab] = useState(initialDossierTab);
+  if (initialView !== prevInitialView || initialDossierTab !== prevInitialTab) {
+    setPrevInitialView(initialView);
+    setPrevInitialTab(initialDossierTab);
     setView(initialView);
     if (initialView === 'dossier') {
       setOpenDossierId((prev) => prev ?? 'lefevre');
     } else {
       setOpenDossierId(null);
     }
-  }, [initialView, initialDossierTab]);
+  }
 
   const handleOpenDossier = (id: string) => {
     setOpenDossierInStore(id);
@@ -908,7 +1162,7 @@ export function CourtierApp({
       <Sidebar
         active={view === 'dossier' ? 'dossiers' : view}
         todoCount={4}
-        onSelect={(v) => setView(v as 'dashboard' | 'dossiers' | 'regles')}
+        onSelect={(v) => setView(v as 'dashboard' | 'dossiers' | 'pilotage' | 'regles')}
       />
       <main className="@container flex-1 min-w-0 overflow-hidden">
         {view === 'dossier' && openDossierId ? (
@@ -923,6 +1177,8 @@ export function CourtierApp({
           />
         ) : view === 'dossiers' ? (
           <DossiersListView onOpenDossier={handleOpenDossier} />
+        ) : view === 'pilotage' ? (
+          <PilotageView />
         ) : view === 'regles' ? (
           <ReglesView />
         ) : (

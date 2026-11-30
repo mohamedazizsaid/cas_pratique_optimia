@@ -188,10 +188,9 @@ export const BEATS: Beat[] = [
     etapes: [3, 4],
     focus: 'courtier',
     apply: () => ({
-      dossier: { ...BASE_B05_DOSSIER },
+      dossier: { ...BASE_B04_DOSSIER, etape: 4 },
       events: [
-        { id: 'evt_e05a', at: '14:32', qui: 'N. Benali', action: 'Lectures IA validées (R2)' },
-        { id: 'evt_e05b', at: '14:33', qui: 'N. Benali', action: 'Avis de faisabilité validé — 29,9 %' },
+        { id: 'evt_e05a', at: '14:25', qui: 'Yanis Lefèvre', action: 'Relevé net déposé — prêt pour validation IA (R2)' },
       ],
     }),
     narration: {
@@ -203,8 +202,8 @@ export const BEATS: Beat[] = [
     tour: {
       cible: 'courtier',
       onglet: 'Espace Courtier → Dossier Lefèvre → « Analyse »',
-      ouCliquer: "Ouvrez l'espace Courtier → « Ouvrir » sur Lefèvre → onglet « Analyse » pour voir les valeurs validées et la jauge.",
-      actionLabel: "Voir l'analyse Courtier",
+      ouCliquer: "Ouvrez l'espace Courtier → « Analyse » : validez les lectures IA (R2) puis cliquez sur « Valider l'avis ».",
+      actionLabel: "Valider l'analyse Courtier",
     },
     notes: 'Étape 4 : validation R2 et déverrouillage R1.',
   },
@@ -216,9 +215,9 @@ export const BEATS: Beat[] = [
     etapes: [4, 5],
     focus: 'client',
     apply: () => ({
-      dossier: { ...BASE_B05_DOSSIER, etape: 5, mandat: { statut: 'signe' } },
+      dossier: { ...BASE_B05_DOSSIER, etape: 5, mandat: { statut: 'disponible' } },
       events: [
-        { id: 'evt_e06', at: '15:04', qui: 'Camille Lefèvre', action: 'Mandat signé (R1)' },
+        { id: 'evt_e05b', at: '14:33', qui: 'N. Benali', action: 'Avis de faisabilité validé (R1) — mandat disponible' },
       ],
     }),
     narration: {

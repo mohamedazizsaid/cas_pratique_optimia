@@ -390,10 +390,11 @@ export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: Dossi
   const [tab, setTab] = useState<'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique'>(
     initialTab
   );
-
-  useEffect(() => {
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  if (initialTab !== prevInitialTab) {
+    setPrevInitialTab(initialTab);
     setTab(initialTab);
-  }, [initialTab]);
+  }
   const [activeSource, setActiveSource] = useState<string | undefined>();
   const [showRelance, setShowRelance] = useState(false);
 
@@ -750,7 +751,7 @@ export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: Dossi
                   Valider l&apos;avis
                 </Button>
               </>
-            ) : (
+            ) : dossier.mandat.statut !== 'signe' ? (
               <>
                 <Send size={18} className="text-lagon" />
                 <div>
@@ -767,6 +768,172 @@ export function DossierPage({ dossierId, onBack, initialTab = 'analyse' }: Dossi
                 >
                   Envoyer le mandat
                 </Button>
+              </>
+            ) : dossier.etape === 6 ? (
+              <>
+                <Check size={18} className="text-sauge" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Dossier complet (14/14)</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Toutes les pièces sont vérifiées. Lancez le montage de la note de présentation.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(7, 'Note de présentation montée')}
+                >
+                  Valider le montage →
+                </Button>
+              </>
+            ) : dossier.etape === 7 ? (
+              <>
+                <Send size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Note de présentation prête</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Le dossier est monté. Envoyez-le aux 3 banques partenaires.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(8, 'Dossier envoyé à 3 banques')}
+                >
+                  Envoyer aux 3 banques →
+                </Button>
+              </>
+            ) : dossier.etape === 8 ? (
+              <>
+                <Building2 size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Envoyé aux banques</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    En attente des retours d&apos;Atlantique, Sillon et Quais.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(9, '3 offres bancaires reçues et comparées')}
+                >
+                  Enregistrer les 3 offres →
+                </Button>
+              </>
+            ) : dossier.etape === 9 ? (
+              <>
+                <Sparkles size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">3 offres à comparer</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Banque Atlantique propose le meilleur taux (3,35 %).
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(10, 'Banque Atlantique retenue (3,35 %)')}
+                >
+                  Retenir Banque Atlantique →
+                </Button>
+              </>
+            ) : dossier.etape === 10 ? (
+              <>
+                <FileText size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Accord retenu</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    L&apos;accord de principe est validé avec le client.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(11, 'Offre de prêt officielle éditée')}
+                >
+                  Éditer l&apos;offre officielle →
+                </Button>
+              </>
+            ) : dossier.etape === 11 ? (
+              <>
+                <FileText size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Offre éditée chez le client</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Le délai légal de réflexion de 10 jours est en cours.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(12, 'Offre reçue par les clients')}
+                >
+                  Confirmer réception client →
+                </Button>
+              </>
+            ) : dossier.etape === 12 ? (
+              <>
+                <Check size={18} className="text-lagon" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Prêt pour signature</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Le client peut signer électroniquement son offre de prêt.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.avancerEtape(13, 'Offre de prêt signée électroniquement')}
+                >
+                  Enregistrer la signature →
+                </Button>
+              </>
+            ) : dossier.etape === 13 ? (
+              <>
+                <Check size={18} className="text-sauge" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Fonds débloqués chez le notaire</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    La signature authentique est passée. Facturez les honoraires (R3).
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.simulerPaiementCabinet('cabinet-paye')}
+                >
+                  Encaisser honoraires (2 850 €)
+                </Button>
+              </>
+            ) : dossier.etape === 14 ? (
+              <>
+                <Check size={18} className="text-sauge" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Honoraires encaissés (R3)</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    La commission de 1 400 € de Théo Marchetti est prête à être versée.
+                  </p>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => store.simulerPaiementCabinet('versee')}
+                >
+                  Verser la commission (1 400 €)
+                </Button>
+              </>
+            ) : (
+              <>
+                <Check size={18} className="text-sauge" />
+                <div>
+                  <p className="text-sm font-semibold text-encre">Dossier clos</p>
+                  <p className="text-xs text-encre-60 mt-1 leading-relaxed">
+                    Toutes les étapes sont terminées et la commission apporteur est versée.
+                  </p>
+                </div>
+                <Pill variant="ok" className="w-fit text-xs">
+                  Cycle complet validé ✓
+                </Pill>
               </>
             )}
           </Card>

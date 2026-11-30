@@ -105,8 +105,9 @@ export function NarratorBar({
             <ChevronLeft size={15} />
           </button>
 
-          <span className="text-xs font-semibold text-encre num px-1">
-            {String(beatIndex + 1).padStart(2, '0')} <span className="text-encre-60 font-normal">/ {totalBeats}</span>
+          <span className="text-xs font-semibold text-encre num px-1 whitespace-nowrap">
+            Séquence {String(beatIndex + 1).padStart(2, '0')}{' '}
+            <span className="text-encre-60 font-normal">/ {totalBeats}</span>
           </span>
 
           <button

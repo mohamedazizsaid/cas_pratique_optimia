@@ -1,7 +1,8 @@
 'use client';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { Dossier, DomainEvent, Role } from '../domain/types';
+import type { Dossier, DomainEvent, FinancementType, Role } from '../domain/types';
+import { getFinancementMeta } from '../domain/financement';
 import { R1_peutEnvoyerMandat } from '../domain/rules';
 import { DOSSIER_LEFEVRE_INITIAL, DOSSIERS_PIPELINE, DOSSIERS_ARCHIVES } from '../data/dossiers';
 import { LECTURES_CAMILLE_OCT, LECTURES_YANIS_OCT_FLOUE, LECTURES_YANIS_OCT_NET } from '../data/statements';
@@ -31,7 +32,14 @@ export interface DemoState {
   ecarterLecture: (id: string) => void;
   validerAvis: () => void;
   envoyerMandat: () => void;
-  creerOpportuniteApporteur: (clientNom: string, montant: number, apport: number, dureeMois: number) => void;
+  creerOpportuniteApporteur: (
+    clientNom: string,
+    montant: number,
+    apport: number,
+    dureeMois: number,
+    typeFinancement?: FinancementType
+  ) => void;
+  setTypeFinancement: (typeFinancement: FinancementType, qui?: string) => void;
   deposerLotInitialClient: () => void;
   deposerPieceClient: (pieceId: string) => void;
   signerMandatClient: () => void;
@@ -192,10 +200,13 @@ export const useDossierStore = create<DemoState>()(
         }));
       },
 
-      creerOpportuniteApporteur: (clientNom, montant, apport, dureeMois) => {
+      creerOpportuniteApporteur: (clientNom, montant, apport, dureeMois, typeFinancement) => {
+        const nextType = typeFinancement ?? get().dossier.typeFinancement ?? 'immobilier';
+        const meta = getFinancementMeta(nextType);
         set((s) => ({
           dossier: {
             ...s.dossier,
+            typeFinancement: nextType,
             etape: s.dossier.etape < 1 ? 1 : s.dossier.etape,
             montant: montant > 0 ? montant : s.dossier.montant,
             apport: apport >= 0 ? apport : s.dossier.apport,
@@ -204,8 +215,23 @@ export const useDossierStore = create<DemoState>()(
           events: addEvent(
             s.events,
             'Théo Marchetti',
-            `Opportunité créée : ${clientNom || 'Nouveau client'}`,
+            `Opportunité créée (${meta.shortLabel}) : ${clientNom || 'Nouveau client'}`,
             `${Math.round(montant).toLocaleString('fr-FR')} € · ${Math.round(dureeMois / 12)} ans`
+          ),
+        }));
+      },
+
+      setTypeFinancement: (typeFinancement, qui = 'N. Benali') => {
+        const meta = getFinancementMeta(typeFinancement);
+        set((s) => ({
+          dossier: {
+            ...s.dossier,
+            typeFinancement,
+          },
+          events: addEvent(
+            s.events,
+            qui,
+            `Financement tagué : ${meta.label}`
           ),
         }));
       },

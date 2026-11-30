@@ -6,6 +6,7 @@ import { PIECES_LEFEVRE } from './pieces';
 export const DOSSIER_LEFEVRE_INITIAL: Dossier = {
   id: 'lefevre',
   clients: ['Camille Lefèvre', 'Yanis Lefèvre'],
+  typeFinancement: 'immobilier',
   etape: 1,
   montant: 285000,
   apport: 50400,
@@ -23,6 +24,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'okafor',
     clients: ['Marcus Okafor'],
+    typeFinancement: 'professionnel',
     etape: 1,
     montant: 220000,
     apport: 25000,
@@ -37,6 +39,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'rossi',
     clients: ['Giulia Rossi'],
+    typeFinancement: 'consommation',
     etape: 2,
     montant: 340000,
     apport: 45000,
@@ -51,6 +54,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'nguyen',
     clients: ['Minh Nguyen', 'Lan Nguyen'],
+    typeFinancement: 'immobilier',
     etape: 3,
     montant: 198000,
     apport: 15000,
@@ -65,6 +69,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'haddad',
     clients: ['Karim Haddad'],
+    typeFinancement: 'professionnel',
     etape: 3,
     montant: 410000,
     apport: 60000,
@@ -79,6 +84,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'moreau',
     clients: ['Sophie Moreau', 'David Moreau'],
+    typeFinancement: 'immobilier',
     etape: 4,
     montant: 265000,
     apport: 35000,
@@ -93,6 +99,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'petit',
     clients: ['Élodie Petit'],
+    typeFinancement: 'consommation',
     etape: 5,
     montant: 175000,
     apport: 20000,
@@ -107,6 +114,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'garnier',
     clients: ['François Garnier', 'Nathalie Garnier'],
+    typeFinancement: 'immobilier',
     etape: 6,
     montant: 520000,
     apport: 90000,
@@ -121,6 +129,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'costa',
     clients: ['Ana Costa'],
+    typeFinancement: 'professionnel',
     etape: 8,
     montant: 305000,
     apport: 42000,
@@ -135,6 +144,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'lambert',
     clients: ['Pierre Lambert', 'Céline Lambert'],
+    typeFinancement: 'immobilier',
     etape: 9,
     montant: 248000,
     apport: 32000,
@@ -149,6 +159,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'fontaine',
     clients: ['Jean-Marc Fontaine'],
+    typeFinancement: 'consommation',
     etape: 10,
     montant: 289000,
     apport: 40000,
@@ -163,6 +174,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'benoit',
     clients: ['Isabelle Benoît', 'Marc Benoît'],
+    typeFinancement: 'immobilier',
     etape: 11,
     montant: 355000,
     apport: 55000,
@@ -177,6 +189,7 @@ export const DOSSIERS_PIPELINE: Dossier[] = [
   {
     id: 'girard',
     clients: ['Thomas Girard'],
+    typeFinancement: 'professionnel',
     etape: 13,
     montant: 232000,
     apport: 30000,
@@ -197,6 +210,7 @@ export const DOSSIERS_ARCHIVES: Dossier[] = [
   {
     id: 'martin_refuse',
     clients: ['Rémi Martin'],
+    typeFinancement: 'consommation',
     etape: 9,
     montant: 180000,
     apport: 8000,
@@ -211,6 +225,7 @@ export const DOSSIERS_ARCHIVES: Dossier[] = [
   {
     id: 'simon_abandonne',
     clients: ['Laura Simon'],
+    typeFinancement: 'immobilier',
     etape: 3,
     montant: 250000,
     apport: 30000,

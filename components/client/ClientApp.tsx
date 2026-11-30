@@ -9,6 +9,8 @@ import { useReducedMotion } from '../../lib/gsap/useReducedMotion';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { FinancementBadge, FinancementSelector } from '../ui/FinancementTag';
+import { getFinancementMeta } from '../../lib/domain/financement';
 import { Camera, Upload, CheckCircle2, AlertTriangle, Clock, FileText, X } from 'lucide-react';
 import type { Piece } from '../../lib/domain/types';
 
@@ -368,6 +370,8 @@ function DossierTab({
 }) {
   const dossier = useDossierStore((s) => s.dossier);
   const signerMandatClient = useDossierStore((s) => s.signerMandatClient);
+  const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
+  const finMeta = getFinancementMeta(dossier.typeFinancement);
 
   const clientStep = STEPS_CLIENT.findIndex((s) =>
     s.etapesInternes.some((e) => e >= dossier.etape)
@@ -381,11 +385,29 @@ function DossierTab({
     <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-8">
       {/* Left: Timeline */}
       <div className="md:col-span-7 flex flex-col gap-4">
-        <Card variant="raised" className="gsap-item p-5">
-          <p className="text-base font-semibold text-encre">Bonjour Camille</p>
-          <p className="text-sm text-encre-60 mt-1">
-            Votre dossier est en cours d&apos;instruction. Voici l&apos;avancement en temps réel.
-          </p>
+        <Card variant="raised" className="gsap-item p-5 flex flex-col gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-base font-semibold text-encre">Bonjour Camille</p>
+              <p className="text-sm text-encre-60 mt-1">
+                Votre dossier est en cours d&apos;instruction. Voici l&apos;avancement en temps réel.
+              </p>
+            </div>
+            <FinancementBadge type={dossier.typeFinancement} />
+          </div>
+          <div className="pt-3 border-t border-trait flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-encre-80 uppercase tracking-wide">
+                Financement tagué
+              </span>
+              <span className="text-[11px] text-encre-60">{finMeta.description}</span>
+            </div>
+            <FinancementSelector
+              variant="pills"
+              value={dossier.typeFinancement ?? 'immobilier'}
+              onChange={(next) => setTypeFinancement(next, 'Camille Lefèvre')}
+            />
+          </div>
         </Card>
 
         <Card variant="flat" className="gsap-item p-5">
@@ -537,7 +559,7 @@ function ClientCompact() {
 
   return (
     <div className="h-full flex flex-col bg-papier text-xs overflow-y-auto p-3.5 gap-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <p className="font-bold text-encre text-sm">Espace Client</p>
           <p className="text-[11px] text-encre-60">Camille &amp; Yanis Lefèvre</p>
@@ -545,6 +567,10 @@ function ClientCompact() {
         <Pill variant="en-cours" className="text-[10px]">
           {STEPS_CLIENT[activeIdx]?.label}
         </Pill>
+      </div>
+
+      <div>
+        <FinancementBadge type={dossier.typeFinancement} compact />
       </div>
 
       <SimpleProgress currentEtape={dossier.etape} />
@@ -621,9 +647,12 @@ export function ClientApp({ compact }: ClientAppProps) {
                 <FileText size={18} className="text-lagon" />
               </div>
               <div>
-                <h1 className="text-lg font-display font-bold text-encre leading-tight">
-                  Espace Client · Seuil
-                </h1>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-lg font-display font-bold text-encre leading-tight">
+                    Espace Client · Seuil
+                  </h1>
+                  <FinancementBadge type={dossier.typeFinancement} compact />
+                </div>
                 <p className="text-xs text-encre-60">Dossier Camille &amp; Yanis Lefèvre</p>
               </div>
             </div>

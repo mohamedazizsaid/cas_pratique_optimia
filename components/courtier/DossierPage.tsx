@@ -16,6 +16,7 @@ import { Ribbon } from '../stage/Ribbon';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Pill } from '../ui/Pill';
+import { FinancementBadge, FinancementSelector } from '../ui/FinancementTag';
 import { Tabs, TabsPrimitive } from '../ui/Tabs';
 import { Avatar } from '../ui/Avatar';
 import { Tooltip } from '../ui/Tooltip';
@@ -363,12 +364,25 @@ export function DossierPage({ dossierId, onBack }: DossierPageProps) {
           <button onClick={onBack} className="text-xs text-encre-60 hover:text-lagon flex items-center gap-1 mb-2">
             <ChevronLeft size={12} /> Dossiers
           </button>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl font-display font-bold text-encre">{dossier.clients.join(' & ')}</h1>
-              <p className="text-sm text-encre-60">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-xl font-display font-bold text-encre">{dossier.clients.join(' & ')}</h1>
+                <FinancementBadge type={dossier.typeFinancement} />
+              </div>
+              <p className="text-sm text-encre-60 mt-0.5">
                 Achat à Nantes · {dossier.dureeMois / 12} ans · Apporteur : Théo Marchetti
               </p>
+              {isLefevre && (
+                <div className="mt-2 flex items-center gap-2 flex-wrap">
+                  <span className="text-[11px] font-medium text-encre-60">Tag financement :</span>
+                  <FinancementSelector
+                    variant="pills"
+                    value={dossier.typeFinancement ?? 'immobilier'}
+                    onChange={(next) => store.setTypeFinancement(next, 'N. Benali')}
+                  />
+                </div>
+              )}
             </div>
             <div className="flex items-center gap-3">
               <Pill variant="en-cours">{dossier.etape}. {stepInfo?.label}</Pill>

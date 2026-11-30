@@ -2,6 +2,8 @@
 import React, { useState, useId, useRef } from 'react';
 import { useDossierStore } from '../../lib/store/dossier.store';
 import { JALONS_APPORTEUR } from '../../lib/domain/steps';
+import { getFinancementMeta } from '../../lib/domain/financement';
+import type { FinancementType } from '../../lib/domain/types';
 import { mensualite, tauxEndettement } from '../../lib/domain/finance';
 import { R3_commissionDue } from '../../lib/domain/rules';
 import { formatEuros, formatPct } from '../../lib/format';
@@ -13,6 +15,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { Field } from '../ui/Field';
 import { Pill } from '../ui/Pill';
+import { FinancementBadge, FinancementSelector } from '../ui/FinancementTag';
 import { CheckCircle2, Clock, TrendingUp, AlertTriangle, X, ChevronRight, Calculator } from 'lucide-react';
 
 // ---- Simulator ----
@@ -24,32 +27,53 @@ interface SimState {
   credits: string;
 }
 
-const EXEMPLE_LEFEVRE: SimState = {
-  revenus: '5630',
-  apport: '50400',
-  prix: '312000',
-  duree: '25',
-  credits: '210',
-};
-
 function SimulerTab() {
   const id = useId();
-  const [sim, setSim] = useState<SimState>({ revenus: '', apport: '', prix: '', duree: '20', credits: '0' });
+  const dossierType = useDossierStore((s) => s.dossier.typeFinancement);
+  const setTypeFinancement = useDossierStore((s) => s.setTypeFinancement);
+  const [typeFinancement, setLocalType] = useState<FinancementType>(dossierType ?? 'immobilier');
+  const [sim, setSim] = useState<SimState>({ revenus: '', apport: '', prix: '', duree: '25', credits: '0' });
   const [showModal, setShowModal] = useState(false);
   const [modalDone, setModalDone] = useState(false);
   const [clientNom, setClientNom] = useState('Camille & Yanis Lefèvre');
   const [clientTel, setClientTel] = useState('06 12 34 56 78');
   const [consent, setConsent] = useState(true);
   const creerOpportuniteApporteur = useDossierStore((s) => s.creerOpportuniteApporteur);
+  const reducedMotion = useReducedMotion();
+  const formRef = useRef<HTMLDivElement>(null);
+
+  const meta = getFinancementMeta(typeFinancement);
+
+  useGSAP(
+    () => {
+      if (!formRef.current || reducedMotion) return;
+      gsap.fromTo(
+        formRef.current,
+        { y: 8, opacity: 0.7 },
+        { y: 0, opacity: 1, duration: D.base, ease: E.out, clearProps: 'transform,opacity' }
+      );
+    },
+    { scope: formRef, dependencies: [typeFinancement, reducedMotion] }
+  );
+
+  function handleTypeChange(next: FinancementType) {
+    setLocalType(next);
+    setTypeFinancement(next, 'Théo Marchetti');
+    const nextMeta = getFinancementMeta(next);
+    const currentDuree = parseInt(sim.duree, 10) || nextMeta.dureeDefautAns;
+    if (currentDuree < nextMeta.dureeMinAns || currentDuree > nextMeta.dureeMaxAns) {
+      setSim((prev) => ({ ...prev, duree: String(nextMeta.dureeDefautAns) }));
+    }
+  }
 
   const rev = parseFloat(sim.revenus) || 0;
   const apport = parseFloat(sim.apport) || 0;
   const prix = parseFloat(sim.prix) || 0;
-  const duree = parseInt(sim.duree, 10) || 20;
+  const duree = parseInt(sim.duree, 10) || meta.dureeDefautAns;
   const credits = parseFloat(sim.credits) || 0;
 
   const capital = Math.max(0, prix - apport);
-  const taux = 0.0335;
+  const taux = meta.tauxIndicatif;
   const dureeMois = duree * 12;
   const mensualiteCredit = capital > 0 ? mensualite(capital, taux, dureeMois) : 0;
   const totalMensualites = mensualiteCredit + credits;
@@ -61,86 +85,113 @@ function SimulerTab() {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 pb-8">
-      {/* Left: Form */}
-      <Card variant="flat" className="gsap-item md:col-span-7 p-5 flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-encre">Paramètres du projet</h2>
-          <button
-            onClick={() => setSim(EXEMPLE_LEFEVRE)}
-            className="text-xs text-lagon font-medium hover:underline"
-          >
-            Utiliser l&apos;exemple Lefèvre →
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Revenus nets mensuels (€)" htmlFor={`${id}-rev`}>
-            <input
-              id={`${id}-rev`}
-              type="number"
-              min="0"
-              value={sim.revenus}
-              onChange={(e) => update('revenus', e.target.value)}
-              placeholder="ex. 5 630"
-              className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
-            />
-          </Field>
-
-          <Field label="Prix du bien (€)" htmlFor={`${id}-prix`}>
-            <input
-              id={`${id}-prix`}
-              type="number"
-              min="0"
-              value={sim.prix}
-              onChange={(e) => update('prix', e.target.value)}
-              placeholder="ex. 312 000"
-              className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
-            />
-          </Field>
-
-          <Field label="Apport personnel (€)" htmlFor={`${id}-apport`}>
-            <input
-              id={`${id}-apport`}
-              type="number"
-              min="0"
-              value={sim.apport}
-              onChange={(e) => update('apport', e.target.value)}
-              placeholder="ex. 50 400"
-              className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
-            />
-          </Field>
-
-          <Field label="Crédits en cours (€/mois)" htmlFor={`${id}-credits`}>
-            <input
-              id={`${id}-credits`}
-              type="number"
-              min="0"
-              value={sim.credits}
-              onChange={(e) => update('credits', e.target.value)}
-              placeholder="0"
-              className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
-            />
-          </Field>
-        </div>
-
-        <Field label={`Durée souhaitée : ${duree} ans`} htmlFor={`${id}-duree`}>
-          <input
-            id={`${id}-duree`}
-            type="range"
-            min="10"
-            max="25"
-            step="1"
-            value={sim.duree}
-            onChange={(e) => update('duree', e.target.value)}
-            className="w-full accent-lagon"
-          />
-          <div className="flex justify-between text-[11px] text-encre-60 mt-1">
-            <span>10 ans</span>
-            <span>25 hans</span>
+    <div className="flex flex-col gap-5 pb-8">
+      {/* Étape 1 : Taguer le financement */}
+      <Card variant="flat" className="gsap-item p-5 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-lagon uppercase tracking-wide">
+              1 · Nature du financement
+            </p>
+            <h2 className="text-sm font-semibold text-encre mt-0.5">
+              Taguer le besoin avant de simuler
+            </h2>
           </div>
-        </Field>
+          <FinancementBadge type={typeFinancement} />
+        </div>
+        <FinancementSelector value={typeFinancement} onChange={handleTypeChange} />
       </Card>
+
+      <div ref={formRef} className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        {/* Left: Form */}
+        <Card variant="flat" className="gsap-item md:col-span-7 p-5 flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-encre">
+              2 · Paramètres · {meta.shortLabel}
+            </h2>
+            <button
+              onClick={() =>
+                setSim({
+                  revenus: meta.exemple.revenus,
+                  apport: meta.exemple.apport,
+                  prix: meta.exemple.prix,
+                  duree: meta.exemple.duree,
+                  credits: meta.exemple.credits,
+                })
+              }
+              className="text-xs text-lagon font-medium hover:underline"
+            >
+              {meta.exemple.label} →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Revenus nets mensuels (€)" htmlFor={`${id}-rev`}>
+              <input
+                id={`${id}-rev`}
+                type="number"
+                min="0"
+                value={sim.revenus}
+                onChange={(e) => update('revenus', e.target.value)}
+                placeholder="ex. 5 630"
+                className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
+              />
+            </Field>
+
+            <Field label={meta.montantLabel} htmlFor={`${id}-prix`}>
+              <input
+                id={`${id}-prix`}
+                type="number"
+                min="0"
+                value={sim.prix}
+                onChange={(e) => update('prix', e.target.value)}
+                placeholder={meta.montantPlaceholder}
+                className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
+              />
+            </Field>
+
+            <Field label={meta.apportLabel} htmlFor={`${id}-apport`}>
+              <input
+                id={`${id}-apport`}
+                type="number"
+                min="0"
+                value={sim.apport}
+                onChange={(e) => update('apport', e.target.value)}
+                placeholder={meta.apportPlaceholder}
+                className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
+              />
+            </Field>
+
+            <Field label="Crédits en cours (€/mois)" htmlFor={`${id}-credits`}>
+              <input
+                id={`${id}-credits`}
+                type="number"
+                min="0"
+                value={sim.credits}
+                onChange={(e) => update('credits', e.target.value)}
+                placeholder="0"
+                className="w-full px-3 py-2 text-sm border border-trait rounded-[var(--r-sm)] bg-papier focus:outline-none focus:ring-2 focus:ring-lagon/30 num"
+              />
+            </Field>
+          </div>
+
+          <Field label={`Durée souhaitée : ${duree} ans`} htmlFor={`${id}-duree`}>
+            <input
+              id={`${id}-duree`}
+              type="range"
+              min={meta.dureeMinAns}
+              max={meta.dureeMaxAns}
+              step="1"
+              value={duree}
+              onChange={(e) => update('duree', e.target.value)}
+              className="w-full accent-lagon"
+            />
+            <div className="flex justify-between text-[11px] text-encre-60 mt-1">
+              <span>{meta.dureeMinAns} ans</span>
+              <span>{meta.dureeMaxAns} ans</span>
+            </div>
+          </Field>
+        </Card>
 
       {/* Right: Results */}
       <div className="md:col-span-5 flex flex-col gap-4">
@@ -182,7 +233,7 @@ function SimulerTab() {
             )}
 
             <p className="text-[11px] text-encre-60 italic">
-              Estimation indicative, non contractuelle. Taux utilisé : 3,35 % hors assurance.
+              Estimation indicative, non contractuelle. Taux utilisé : {(taux * 100).toFixed(2).replace('.', ',')} % hors assurance.
             </p>
 
             <Button variant="primary" onClick={() => setShowModal(true)} className="w-full">
@@ -194,10 +245,11 @@ function SimulerTab() {
             <Calculator size={24} className="text-encre-60/60" />
             <p className="text-sm font-medium text-encre">Renseignez un projet</p>
             <p className="text-xs text-encre-60 max-w-xs">
-              Saisissez les revenus et le prix du bien ou cliquez sur « Utiliser l&apos;exemple Lefèvre ».
+              Saisissez les revenus et le montant ou cliquez sur « {meta.exemple.label} ».
             </p>
           </Card>
         )}
+      </div>
       </div>
 
       {/* Responsive Web Modal */}
@@ -230,7 +282,7 @@ function SimulerTab() {
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between mb-3">
                   <p className="text-base font-semibold text-encre">Nouvelle opportunité</p>
                   <button
                     onClick={() => setShowModal(false)}
@@ -239,6 +291,9 @@ function SimulerTab() {
                   >
                     <X size={18} className="text-encre-60" />
                   </button>
+                </div>
+                <div className="mb-4">
+                  <FinancementBadge type={typeFinancement} />
                 </div>
                 <div className="flex flex-col gap-3.5">
                   <Field label="Nom du client" htmlFor={`${id}-nom`}>
@@ -270,14 +325,14 @@ function SimulerTab() {
                       required
                     />
                     <span className="text-xs text-encre-60">
-                      Le client a consenti à être contacté par le cabinet Seuil pour ce projet immobilier.
+                      {meta.consentText}
                     </span>
                   </label>
                   <Button
                     variant="primary"
                     disabled={!consent || !clientNom.trim()}
                     onClick={() => {
-                      creerOpportuniteApporteur(clientNom.trim(), capital, apport, dureeMois);
+                      creerOpportuniteApporteur(clientNom.trim(), capital, apport, dureeMois, typeFinancement);
                       setModalDone(true);
                     }}
                     className="w-full mt-1"
@@ -323,9 +378,12 @@ function OpportunitesTab() {
       >
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-base font-semibold text-encre">
-              {dossier.clients[0].split(' ')[1]} &amp; {dossier.clients[1]?.split(' ')[1]}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-base font-semibold text-encre">
+                {dossier.clients[0].split(' ')[1]} &amp; {dossier.clients[1]?.split(' ')[1]}
+              </p>
+              <FinancementBadge type={dossier.typeFinancement} compact />
+            </div>
             <p className="text-xs text-encre-60 num mt-0.5">{formatEuros(dossier.montant)}</p>
           </div>
           <div className="flex items-center gap-2">
@@ -545,11 +603,14 @@ function ApporteurCompact() {
         <span className="text-[11px] font-semibold text-lagon num">1 384 €/mois</span>
       </div>
 
-      <div className="p-2.5 rounded-[var(--r-sm)] border border-trait flex items-center justify-between">
-        <span className="text-[11px] font-medium text-encre">Dossier Lefèvre</span>
-        <Pill variant="en-cours" className="text-[10px]">
-          {JALONS_APPORTEUR[activeJalon]?.label}
-        </Pill>
+      <div className="p-2.5 rounded-[var(--r-sm)] border border-trait flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-encre">Dossier Lefèvre</span>
+          <Pill variant="en-cours" className="text-[10px]">
+            {JALONS_APPORTEUR[activeJalon]?.label}
+          </Pill>
+        </div>
+        <FinancementBadge type={dossier.typeFinancement} compact />
       </div>
 
       <p className="mt-auto text-[11px] text-lagon font-medium">Cliquer pour ouvrir le portail →</p>

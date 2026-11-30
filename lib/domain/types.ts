@@ -1,4 +1,5 @@
 export type Role = 'courtier' | 'client' | 'apporteur';
+export type FinancementType = 'immobilier' | 'consommation' | 'professionnel';
 export type StepId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 export type LectureStatus = 'en_attente' | 'validee' | 'corrigee' | 'ecartee';
 
@@ -24,6 +25,7 @@ export interface Piece {
 export interface Dossier {
   id: string;
   clients: string[];
+  typeFinancement: FinancementType;
   etape: StepId;
   montant: number;
   apport: number;

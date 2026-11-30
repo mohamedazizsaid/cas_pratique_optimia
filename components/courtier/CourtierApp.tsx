@@ -1,22 +1,26 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useDossierStore } from '../../lib/store/dossier.store';
 import { DOSSIERS_PIPELINE, DOSSIERS_ARCHIVES, DOSSIER_LEFEVRE_INITIAL } from '../../lib/data/dossiers';
-import { PHASES } from '../../lib/domain/steps';
+import { PHASES, STEPS } from '../../lib/domain/steps';
+import { FINANCEMENT_META, FINANCEMENT_TYPES } from '../../lib/domain/financement';
 import { formatEuros } from '../../lib/format';
+import { gsap, useGSAP } from '../../lib/gsap/register';
+import { D, E } from '../../lib/gsap/tokens';
+import { useReducedMotion } from '../../lib/gsap/useReducedMotion';
 import { Avatar } from '../ui/Avatar';
 import { Pill } from '../ui/Pill';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
+import { FinancementBadge } from '../ui/FinancementTag';
 import { selectProchaineAction } from '../../lib/store/selectors';
 import {
   AlertTriangle, Clock, FileText, ChevronRight, Settings,
   Home, Users, BookOpen, BarChart2, Zap
 } from 'lucide-react';
 import { DossierPage } from './DossierPage';
-import type { Dossier } from '../../lib/domain/types';
-import { STEPS } from '../../lib/domain/steps';
+import type { Dossier, FinancementType } from '../../lib/domain/types';
 
 // ---- Sidebar ----
 function Sidebar({ active, onSelect }: { active: string; onSelect: (v: string) => void }) {
@@ -72,10 +76,10 @@ function DossierCard({ dossier, onClick }: { dossier: Dossier; onClick: () => vo
     <Card
       variant="interactive"
       onClick={onClick}
-      className="p-3 w-40 shrink-0"
+      className="gsap-pipeline-card p-3 w-44 shrink-0 flex flex-col gap-1.5"
     >
-      <div className="flex items-start justify-between mb-2">
-        <p className="text-xs font-semibold text-encre leading-tight truncate max-w-[80px]">
+      <div className="flex items-start justify-between">
+        <p className="text-xs font-semibold text-encre leading-tight truncate max-w-[100px]">
           {dossier.clients[0].split(' ')[1]}
         </p>
         {dossier.vigilances.length > 0 && (
@@ -84,8 +88,11 @@ function DossierCard({ dossier, onClick }: { dossier: Dossier; onClick: () => vo
           </span>
         )}
       </div>
-      <p className="text-xs text-encre-60 num mb-2">{formatEuros(dossier.montant)}</p>
-      <Pill variant={dossier.etape <= 2 ? 'neutre' : dossier.etape <= 4 ? 'attention' : 'en-cours'} className="text-[9px] px-1.5">
+      <div>
+        <FinancementBadge type={dossier.typeFinancement} compact />
+      </div>
+      <p className="text-xs text-encre-60 num">{formatEuros(dossier.montant)}</p>
+      <Pill variant={dossier.etape <= 2 ? 'neutre' : dossier.etape <= 4 ? 'attention' : 'en-cours'} className="text-[9px] px-1.5 w-fit">
         {dossier.etape}. {stepInfo?.label.substring(0, 10)}
       </Pill>
     </Card>
@@ -93,12 +100,44 @@ function DossierCard({ dossier, onClick }: { dossier: Dossier; onClick: () => vo
 }
 
 // ---- Pipeline Board ----
-function PipelineBoard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
+function PipelineBoard({
+  onOpenDossier,
+  finFilter,
+}: {
+  onOpenDossier: (id: string) => void;
+  finFilter: FinancementType | 'tous';
+}) {
   const dossier = useDossierStore((s) => s.dossier);
-  const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
+  const reducedMotion = useReducedMotion();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const allDossiers = [dossier, ...DOSSIERS_PIPELINE].filter(
+    (d) => finFilter === 'tous' || d.typeFinancement === finFilter
+  );
+
+  useGSAP(
+    () => {
+      if (!boardRef.current || reducedMotion) return;
+      const cards = boardRef.current.querySelectorAll('.gsap-pipeline-card');
+      if (!cards.length) return;
+      gsap.fromTo(
+        cards,
+        { y: 10, opacity: 0, scale: 0.98 },
+        {
+          y: 0,
+          opacity: 1,
+          scale: 1,
+          duration: D.base,
+          ease: E.out,
+          stagger: 0.03,
+          clearProps: 'transform,opacity',
+        }
+      );
+    },
+    { scope: boardRef, dependencies: [finFilter, reducedMotion] }
+  );
 
   return (
-    <div className="flex gap-4 overflow-x-auto pb-2">
+    <div ref={boardRef} className="flex gap-4 overflow-x-auto pb-2">
       {PHASES.map((phase) => {
         const cards = allDossiers.filter((d) => phase.steps.includes(d.etape));
         return (
@@ -160,17 +199,26 @@ function TodoList({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const prochaineAction = selectProchaineAction(store);
   const dossier = store.dossier;
 
-  const items = [
+  const items: {
+    id: string;
+    client: string;
+    typeFinancement: FinancementType;
+    action: string;
+    blocked?: string;
+    icon: React.ReactNode;
+  }[] = [
     {
       id: 'lefevre',
       client: `${dossier.clients[0].split(' ')[1]} & ${dossier.clients[1].split(' ')[1]}`,
+      typeFinancement: dossier.typeFinancement ?? 'immobilier',
       action: prochaineAction.label,
       blocked: prochaineAction.blocked,
       icon: prochaineAction.blocked ? <Clock size={14} className="text-ambre" /> : <Zap size={14} className="text-lagon" />,
     },
-    { id: 'nguyen', client: 'Nguyen', action: 'Pièce manquante depuis 6 j — Relancer', icon: <AlertTriangle size={14} className="text-brique" /> },
-    { id: 'moreau', client: 'Moreau', action: 'Avis de faisabilité à valider', icon: <Zap size={14} className="text-lagon" /> },
-    { id: 'benoit', client: 'Benoît', action: 'Offre à accepter sous 2 j', icon: <Clock size={14} className="text-ambre" /> },
+    { id: 'nguyen', client: 'Nguyen', typeFinancement: 'immobilier', action: 'Pièce manquante depuis 6 j — Relancer', icon: <AlertTriangle size={14} className="text-brique" /> },
+    { id: 'moreau', client: 'Moreau', typeFinancement: 'immobilier', action: 'Avis de faisabilité à valider', icon: <Zap size={14} className="text-lagon" /> },
+    { id: 'okafor', client: 'Okafor', typeFinancement: 'professionnel', action: 'Opportunité pro à qualifier', icon: <Zap size={14} className="text-lagon" /> },
+    { id: 'rossi', client: 'Rossi', typeFinancement: 'consommation', action: 'Justificatifs conso à vérifier', icon: <Clock size={14} className="text-ambre" /> },
   ];
 
   return (
@@ -179,8 +227,11 @@ function TodoList({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
         <div key={item.id} className="flex items-center gap-3 py-3">
           <span className="shrink-0">{item.icon}</span>
           <div className="flex-1 min-w-0">
-            <span className="font-semibold text-encre">{item.client}</span>
-            <span className="text-encre-60"> — {item.action}</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-semibold text-encre">{item.client}</span>
+              <FinancementBadge type={item.typeFinancement} compact />
+            </div>
+            <p className="text-xs text-encre-60 mt-0.5">{item.action}</p>
             {item.blocked && <p className="text-xs text-ambre mt-0.5">{item.blocked}</p>}
           </div>
           <Button variant="secondary" size="sm" onClick={() => onOpenDossier(item.id)}>
@@ -195,6 +246,7 @@ function TodoList({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
 // ---- Dashboard ----
 function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
+  const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
   const actifs = allDossiers.length;
   const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
@@ -203,12 +255,43 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   return (
     <div className="flex flex-col h-full overflow-auto bg-brume">
       {/* Header */}
-      <div className="bg-papier border-b border-trait px-6 py-4">
+      <div className="bg-papier border-b border-trait px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-encre">
           Bonjour Nadia. <span className="font-semibold">{actifs} dossiers actifs</span>,{' '}
           <span className="font-semibold text-lagon">{aTraiter} à traiter</span>,{' '}
           <span className="font-semibold text-ambre">{aSurveiller} à surveiller</span>.
         </p>
+
+        {/* Filtre par tag financement */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par financement">
+          <button
+            onClick={() => setFinFilter('tous')}
+            className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+              finFilter === 'tous'
+                ? 'bg-encre text-papier border-encre'
+                : 'bg-papier text-encre-60 border-trait hover:text-encre'
+            }`}
+          >
+            Tous ({allDossiers.length})
+          </button>
+          {FINANCEMENT_TYPES.map((t) => {
+            const count = allDossiers.filter((d) => d.typeFinancement === t).length;
+            const active = finFilter === t;
+            return (
+              <button
+                key={t}
+                onClick={() => setFinFilter(t)}
+                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-lagon-pale text-lagon border-lagon/40'
+                    : 'bg-papier text-encre-60 border-trait hover:text-encre'
+                }`}
+              >
+                {FINANCEMENT_META[t].shortLabel} ({count})
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex gap-6 p-6 flex-1 overflow-hidden">
@@ -230,7 +313,7 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold text-encre">Pipeline</h2>
             </div>
-            <PipelineBoard onOpenDossier={onOpenDossier} />
+            <PipelineBoard onOpenDossier={onOpenDossier} finFilter={finFilter} />
           </div>
         </div>
 
@@ -258,8 +341,11 @@ function CourtierCompact() {
       </div>
       <div className="flex-1 p-3 overflow-hidden">
         <p className="text-encre-60 mb-2">Bonjour Nadia · {new Date().toLocaleDateString('fr-FR')}</p>
-        <Card variant="raised" className="p-2 mb-2">
-          <p className="font-semibold text-encre">{dossier.clients[0].split(' ')[1]} &amp; {dossier.clients[1]?.split(' ')[1]}</p>
+        <Card variant="raised" className="p-2 mb-2 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-1">
+            <p className="font-semibold text-encre">{dossier.clients[0].split(' ')[1]} &amp; {dossier.clients[1]?.split(' ')[1]}</p>
+          </div>
+          <FinancementBadge type={dossier.typeFinancement} compact />
           <p className="text-encre-60">Étape {dossier.etape} · {formatEuros(dossier.montant)}</p>
         </Card>
         <p className="text-encre-60 text-[10px]">Cliquer pour explorer →</p>

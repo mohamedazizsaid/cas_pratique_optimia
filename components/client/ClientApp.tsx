@@ -114,9 +114,9 @@ function BatchUploadDialog({ pieces, onClose }: { pieces: Piece[]; onClose: () =
 
   const handleFinish = () => {
     onClose();
-    // Passe automatiquement le guide à l'étape E04 (remplacement du relevé flou)
-    if (beat === 2) {
-      goToBeat(3);
+    // Passe automatiquement le guide à l'étape suivante (remplacement du relevé flou)
+    if (beat === 3) {
+      goToBeat(4);
     }
   };
 

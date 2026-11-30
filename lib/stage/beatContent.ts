@@ -17,6 +17,13 @@ export const BEAT_CONTENT: Record<string, BeatPanelConfig> = {
   E02: {
     headline: 'Le cabinet prend le relais immédiatement',
     apporteurTab: 'opportunites',
+    clientTab: 'dossier',
+    courtierView: 'dashboard',
+    courtierTab: 'synthese',
+  },
+  E02b: {
+    headline: 'Le client complète son questionnaire projet',
+    apporteurTab: 'opportunites',
     clientTab: 'questionnaire',
     courtierView: 'dashboard',
     courtierTab: 'synthese',

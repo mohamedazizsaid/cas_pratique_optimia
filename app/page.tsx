@@ -279,7 +279,8 @@ export default function TriptychPage() {
             <div>
               <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full bg-lagon-pale text-lagon text-[11px] font-semibold num">
-                  Séquence {String(beat + 1).padStart(2, '0')} / {BEATS.length}
+                  Étape {String(dossier.etape).padStart(2, '0')}
+                  {currentBeat.id === 'E02b' || currentBeat.id === 'E04' ? ' bis' : ''} / 15
                 </span>
                 <FinancementBadge type={dossier.typeFinancement} compact />
               </div>
@@ -483,6 +484,7 @@ export default function TriptychPage() {
               beat={currentBeat}
               beatIndex={beat}
               totalBeats={BEATS.length}
+              etape={dossier.etape}
               onPrev={back}
               onNext={next}
               showNotes={showNotes}

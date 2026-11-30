@@ -123,6 +123,33 @@ export const BEATS: Beat[] = [
     notes: 'Étape 2 : le dossier passe dans la colonne Qualifiée.',
   },
 
+  // 2 bis. Étape 2 bis — Questionnaire client
+  {
+    id: 'E02b',
+    titre: 'Étape 2 bis — Questionnaire client',
+    etapes: [2, 2],
+    focus: 'client',
+    apply: () => ({
+      dossier: { ...DOSSIER_LEFEVRE_INITIAL, etape: 2 },
+      events: [
+        { id: 'evt_e01', at: '09:14', qui: 'Théo Marchetti', action: 'Opportunité créée : Lefèvre', detail: '285 000 € · 25 ans' },
+        { id: 'evt_e02', at: '09:28', qui: 'N. Benali', action: 'Dossier qualifié — questionnaire envoyé' },
+      ],
+    }),
+    narration: {
+      qui: 'Camille Lefèvre, cliente',
+      quoi: 'Elle complète son questionnaire projet (situation, nature du bien, revenus et charges) avant le dépôt des pièces.',
+      pourquoi: 'Le questionnaire permet au courtier d’adapter la liste exacte des justificatifs à demander.',
+    },
+    tour: {
+      cible: 'client',
+      onglet: 'Espace Client → Onglet « Questionnaire »',
+      ouCliquer: "Dans l'espace Client (onglet « Questionnaire » / « Projet »), vérifiez le profil pré-rempli et cliquez sur « Valider le questionnaire → ».",
+      actionLabel: 'Remplir le questionnaire',
+    },
+    notes: 'Étape 2 bis : qualification détaillée par le client via son questionnaire.',
+  },
+
   // 3. Étape 3 — Dépôt des pièces par le client (avant analyse)
   {
     id: 'E03',

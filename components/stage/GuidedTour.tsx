@@ -50,6 +50,9 @@ export function GuidedTour() {
             <span className="text-[11px] text-encre-60 font-medium">
               {currentBeat.tour.onglet}
             </span>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-red-50 text-brique border border-brique/25">
+              Refus / abandon possible → Courtier → Dossiers → Archivés
+            </span>
           </div>
           <p className="text-xs text-encre font-medium mt-0.5 flex items-start gap-1.5">
             <MousePointerClick size={13} className="text-lagon shrink-0 mt-0.5" />

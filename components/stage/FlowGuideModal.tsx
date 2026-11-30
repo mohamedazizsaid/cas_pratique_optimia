@@ -207,6 +207,21 @@ export function FlowGuideModal({ open, onClose }: FlowGuideModalProps) {
             <Pill variant="attention" className="text-xs">R2 : Calcul bloqué sans validation IA</Pill>
             <Pill variant="ok" className="text-xs">R3 : Commission due après paiement cabinet</Pill>
           </div>
+
+          {/* Cas de refus / abandon */}
+          <div className="rounded-[var(--r-md)] border border-brique/30 bg-red-50/50 p-4 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill variant="bloque" className="text-[11px]">Dossier non accepté / Refusé</Pill>
+              <Pill variant="bloque" className="text-[11px]">Dossier abandonné</Pill>
+              <span className="text-xs font-semibold text-encre">
+                Un dossier peut aussi être refusé ou abandonné en cours de parcours
+              </span>
+            </div>
+            <p className="text-xs text-encre-80 leading-relaxed">
+              Si l&apos;avis de faisabilité est défavorable, si les banques refusent (ex. taux d&apos;endettement excessif) ou si le client annule son projet, le dossier bascule en archive sans commission. Retrouvez ces cas dans{' '}
+              <strong>Courtier → Dossiers → Archivés</strong> (ex. Rémi Martin refusé à 42 %, Laura Simon abandonné).
+            </p>
+          </div>
         </div>
       </div>
     </div>

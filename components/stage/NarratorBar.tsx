@@ -26,6 +26,7 @@ interface NarratorBarProps {
   beat: Beat;
   beatIndex: number;
   totalBeats: number;
+  etape: number;
   onPrev: () => void;
   onNext: () => void;
   showNotes?: boolean;
@@ -41,6 +42,7 @@ export function NarratorBar({
   beat,
   beatIndex,
   totalBeats,
+  etape,
   onPrev,
   onNext,
   showNotes,
@@ -106,8 +108,9 @@ export function NarratorBar({
           </button>
 
           <span className="text-xs font-semibold text-encre num px-1 whitespace-nowrap">
-            Séquence {String(beatIndex + 1).padStart(2, '0')}{' '}
-            <span className="text-encre-60 font-normal">/ {totalBeats}</span>
+            Étape {String(etape).padStart(2, '0')}
+            {beat.id === 'E02b' || beat.id === 'E04' ? ' bis' : ''}{' '}
+            <span className="text-encre-60 font-normal">/ 15</span>
           </span>
 
           <button

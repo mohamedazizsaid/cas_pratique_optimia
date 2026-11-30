@@ -66,6 +66,11 @@ html {
   border-radius: var(--r-sm);
 }
 
+/* custom grid utilities */
+.grid-cols-15 {
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+}
+
 /* fly-chip: positionnement fixe pour les animations de vol de documents */
 .fly-chip {
   position: fixed;

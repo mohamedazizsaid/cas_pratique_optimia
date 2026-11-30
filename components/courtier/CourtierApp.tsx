@@ -30,6 +30,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { DossierPage } from './DossierPage';
+import { RelancerModal } from './RelancerModal';
 import type { Dossier, FinancementType } from '../../lib/domain/types';
 
 // ---- Sidebar ----
@@ -146,8 +147,18 @@ function TopBar({
 }
 
 // ---- DossierCard (Kanban) ----
-function DossierCard({ dossier, onClick }: { dossier: Dossier; onClick: () => void }) {
+function DossierCard({
+  dossier,
+  onClick,
+  detailed = false,
+}: {
+  dossier: Dossier;
+  onClick: () => void;
+  detailed?: boolean;
+}) {
   const hasAlert = dossier.vigilances.length >= 3;
+  const stepInfo = STEPS.find((s) => s.id === dossier.etape);
+  const jours = dossier.id === 'nguyen' ? 6 : dossier.id === 'benoit' ? 8 : dossier.id === 'girard' ? 0 : (dossier.etape % 4) + 1;
 
   return (
     <div
@@ -169,9 +180,29 @@ function DossierCard({ dossier, onClick }: { dossier: Dossier; onClick: () => vo
         {hasAlert && <AlertTriangle size={13} className="text-ambre shrink-0 mt-0.5" />}
       </div>
       <p className="text-xs font-bold text-encre num">{formatEuros(dossier.montant)}</p>
+      {detailed && (
+        <span className="text-[10px] text-encre-80 bg-brume border border-trait rounded-[var(--r-sm)] px-2 py-0.5 w-fit">
+          {dossier.etape} · {stepInfo?.label}
+        </span>
+      )}
       <div className="pt-0.5">
         <FinancementBadge type={dossier.typeFinancement} compact />
       </div>
+      {detailed && (
+        <div className="flex items-center justify-between pt-1.5 mt-0.5 border-t border-trait/50">
+          <span
+            className={`text-[10px] flex items-center gap-1 ${
+              jours >= 5 ? 'text-ambre font-medium' : 'text-encre-60'
+            }`}
+          >
+            <Clock size={10} />
+            {jours === 0 ? "Aujourd'hui" : `${jours} j dans l'étape`}
+          </span>
+          <span className="w-5 h-5 rounded-full bg-lagon-pale text-lagon text-[9px] font-bold flex items-center justify-center">
+            TM
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -181,10 +212,12 @@ function PipelineBoard({
   dossiers,
   onOpenDossier,
   animKey,
+  detailed = false,
 }: {
   dossiers: Dossier[];
   onOpenDossier: (id: string) => void;
   animKey: string;
+  detailed?: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   const boardRef = useRef<HTMLDivElement>(null);
@@ -236,7 +269,12 @@ function PipelineBoard({
                 <p className="text-[11px] text-encre-60 py-6 text-center">Aucun dossier</p>
               ) : (
                 cards.map((d) => (
-                  <DossierCard key={d.id} dossier={d} onClick={() => onOpenDossier(d.id)} />
+                  <DossierCard
+                    key={d.id}
+                    dossier={d}
+                    onClick={() => onOpenDossier(d.id)}
+                    detailed={detailed}
+                  />
                 ))
               )}
             </div>
@@ -319,7 +357,13 @@ function VigilanceRadar({ onOpenDossier }: { onOpenDossier: (id: string) => void
 }
 
 // ---- Todo List ----
-function TodoList({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
+function TodoList({
+  onOpenDossier,
+  onRelancer,
+}: {
+  onOpenDossier: (id: string) => void;
+  onRelancer: (destinataire: string) => void;
+}) {
   const store = useDossierStore();
   const prochaineAction = selectProchaineAction(store);
   const dossier = store.dossier;
@@ -393,7 +437,13 @@ function TodoList({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
           </div>
           <button
             type="button"
-            onClick={() => onOpenDossier(item.id)}
+            onClick={() => {
+              if (item.cta === 'Relancer') {
+                onRelancer(item.client.split(' ')[0]);
+              } else {
+                onOpenDossier(item.id);
+              }
+            }}
             className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[var(--r-md)] transition-colors shrink-0 cursor-pointer ${
               item.primary
                 ? 'border border-trait bg-papier text-encre hover:bg-brume shadow-xs'
@@ -414,6 +464,8 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const [search, setSearch] = useState('');
+  const [relancerOpen, setRelancerOpen] = useState(false);
+  const [relancerDest, setRelancerDest] = useState('Minh');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
@@ -509,7 +561,10 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
                 </div>
                 <span className="text-xs text-encre-60">Par ordre de priorité</span>
               </div>
-              <TodoList onOpenDossier={onOpenDossier} />
+              <TodoList
+                onOpenDossier={onOpenDossier}
+                onRelancer={(dest) => { setRelancerDest(dest); setRelancerOpen(true); }}
+              />
             </Card>
 
             <div className="lg:col-span-5 xl:col-span-4">
@@ -590,83 +645,157 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
           </Card>
         </div>
       </div>
+
+      <RelancerModal
+        open={relancerOpen}
+        onOpenChange={setRelancerOpen}
+        destinataire={relancerDest}
+      />
     </div>
   );
 }
 
-// ---- DossiersListView (onglet Dossiers) ----
+// ---- DossiersListView (onglet Dossiers) — Kanban full page ----
 function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
-  const allDossiers = [dossier, ...DOSSIERS_PIPELINE].filter(
-    (d) => finFilter === 'tous' || d.typeFinancement === finFilter
+  const [search, setSearch] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion();
+
+  const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
+  const actifs = allDossiers.length;
+  const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
+  const aSurveiller = allDossiers.filter((d) => d.vigilances.length >= 3).length;
+
+  const filteredDossiers = allDossiers.filter((d) => {
+    const matchType = finFilter === 'tous' || d.typeFinancement === finFilter;
+    const q = search.trim().toLowerCase();
+    const matchSearch = !q || d.clients.some((c) => c.toLowerCase().includes(q));
+    return matchType && matchSearch;
+  });
+
+  const [formattedDate, setFormattedDate] = useState('Vendredi 27 novembre 2026');
+  useEffect(() => {
+    const dateLabel = new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+    setFormattedDate(dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1));
+  }, []);
+
+  useGSAP(
+    () => {
+      if (!containerRef.current || reducedMotion) return;
+      const cards = containerRef.current.querySelectorAll('.gsap-pipeline-card');
+      if (!cards.length) return;
+      gsap.fromTo(
+        cards,
+        { y: 10, opacity: 0 },
+        { y: 0, opacity: 1, duration: D.base, ease: E.out, stagger: 0.025, clearProps: 'transform,opacity' }
+      );
+    },
+    { scope: containerRef, dependencies: [`${finFilter}-${search}`, reducedMotion] }
   );
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-brume">
-      <TopBar sectionLabel="Dossiers" />
-      <div className="flex-1 overflow-y-auto px-6 lg:px-8 py-6">
-        <div className="max-w-7xl mx-auto flex flex-col gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-2xl font-display font-bold text-encre">Tous les dossiers</h1>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setFinFilter('tous')}
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                  finFilter === 'tous'
-                    ? 'bg-encre text-papier border-encre'
-                    : 'bg-papier text-encre-60 border-trait hover:text-encre'
-                }`}
-              >
-                Tous
-              </button>
-              {FINANCEMENT_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setFinFilter(t)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                    finFilter === t
-                      ? 'bg-lagon-pale text-lagon border-lagon/40'
-                      : 'bg-papier text-encre-60 border-trait hover:text-encre'
-                  }`}
-                >
-                  {FINANCEMENT_META[t].shortLabel}
-                </button>
-              ))}
+      <TopBar
+        sectionLabel="Dossiers"
+        onSearchClick={() => searchInputRef.current?.focus()}
+      />
+
+      <div ref={containerRef} className="flex-1 overflow-y-auto px-6 lg:px-8 py-6">
+        <div className="max-w-7xl mx-auto flex flex-col gap-6">
+          {/* Header */}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs text-encre-60 mb-1">{formattedDate}</p>
+              <h1 className="text-2xl sm:text-3xl font-display font-bold text-encre leading-tight">
+                Vos dossiers
+              </h1>
+              <p className="text-xs sm:text-sm text-encre-60 mt-1">
+                <span className="font-semibold text-encre">{actifs} dossiers actifs</span> ·{' '}
+                <span>{aTraiter} à traiter</span> ·{' '}
+                <span className="font-medium text-ambre">{aSurveiller} à surveiller</span>
+              </p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenDossier('lefevre')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--r-md)] border border-trait bg-papier text-xs font-medium text-encre shadow-xs hover:bg-brume/60 transition-colors cursor-pointer"
+            >
+              <Plus size={14} />
+              Nouveau dossier
+            </button>
           </div>
 
-          <Card variant="raised" className="overflow-hidden">
-            <div className="divide-y divide-trait">
-              {allDossiers.map((d) => {
-                const step = STEPS.find((s) => s.id === d.etape);
-                return (
-                  <div
-                    key={d.id}
-                    onClick={() => onOpenDossier(d.id)}
-                    className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-brume/50 transition-colors cursor-pointer"
+          {/* Filter + Search bar */}
+          <Card variant="raised" className="p-5 flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-sm font-semibold text-encre">Tous les dossiers</h2>
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer par financement">
+                  <button
+                    type="button"
+                    onClick={() => setFinFilter('tous')}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                      finFilter === 'tous'
+                        ? 'bg-encre text-papier border-encre'
+                        : 'bg-papier text-encre-60 border-trait hover:text-encre'
+                    }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-sm font-semibold text-encre truncate">
-                        {d.clients.join(' & ')}
-                      </span>
-                      <FinancementBadge type={d.typeFinancement} compact />
-                    </div>
-                    <div className="flex items-center gap-4 shrink-0">
-                      <span className="text-xs font-semibold text-encre num">
-                        {formatEuros(d.montant)}
-                      </span>
-                      <Pill variant={d.etape <= 2 ? 'neutre' : d.etape <= 4 ? 'attention' : 'en-cours'}>
-                        {d.etape}. {step?.label}
-                      </Pill>
-                      <ArrowRight size={14} className="text-encre-60" />
-                    </div>
-                  </div>
-                );
-              })}
+                    Tous ({allDossiers.length})
+                  </button>
+                  {FINANCEMENT_TYPES.map((t) => {
+                    const count = allDossiers.filter((d) => d.typeFinancement === t).length;
+                    const active = finFilter === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setFinFilter(t)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-lagon-pale text-lagon border-lagon/40'
+                            : 'bg-papier text-encre-60 border-trait hover:text-encre'
+                        }`}
+                      >
+                        {FINANCEMENT_META[t].shortLabel} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-encre-60 pointer-events-none" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Rechercher un dossier"
+                    className="pl-8 pr-3 py-1.5 text-xs border border-trait rounded-[var(--r-md)] bg-brume/50 text-encre placeholder:text-encre-60 focus:outline-none focus:ring-2 focus:ring-lagon/30 w-44 sm:w-52"
+                  />
+                </div>
+                <span className="px-2.5 py-1.5 rounded-[var(--r-md)] border border-trait bg-papier text-xs font-medium text-encre num whitespace-nowrap">
+                  {filteredDossiers.length} actifs
+                </span>
+              </div>
             </div>
+
+            <PipelineBoard
+              dossiers={filteredDossiers}
+              onOpenDossier={onOpenDossier}
+              animKey={`dossiers-${finFilter}-${search}`}
+              detailed
+            />
           </Card>
         </div>
       </div>

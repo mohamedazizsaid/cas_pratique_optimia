@@ -15,6 +15,7 @@ export interface DemoState {
   dossier: Dossier;
   portfolio: Dossier[];
   archives: Dossier[];
+  openDossierId: string | null;
   focus: Role | null;
   reducedMotion: boolean;
   events: DomainEvent[];
@@ -40,6 +41,8 @@ export interface DemoState {
     typeFinancement?: FinancementType
   ) => void;
   setTypeFinancement: (typeFinancement: FinancementType, qui?: string) => void;
+  setDossierTypeFinancement: (dossierId: string, typeFinancement: FinancementType, qui?: string) => void;
+  setOpenDossier: (id: string | null) => void;
   deposerLotInitialClient: () => void;
   deposerPieceClient: (pieceId: string) => void;
   signerMandatClient: () => void;
@@ -72,6 +75,7 @@ export const useDossierStore = create<DemoState>()(
       dossier: { ...DOSSIER_LEFEVRE_INITIAL },
       portfolio: DOSSIERS_PIPELINE,
       archives: DOSSIERS_ARCHIVES,
+      openDossierId: null,
       focus: null,
       reducedMotion: false,
       events: [],
@@ -97,6 +101,8 @@ export const useDossierStore = create<DemoState>()(
         set({
           beat: 0,
           dossier: { ...DOSSIER_LEFEVRE_INITIAL },
+          portfolio: DOSSIERS_PIPELINE,
+          openDossierId: null,
           events: [],
           reducedMotion: false,
           focus: null,
@@ -236,6 +242,26 @@ export const useDossierStore = create<DemoState>()(
         }));
       },
 
+      setDossierTypeFinancement: (dossierId, typeFinancement, qui = 'N. Benali') => {
+        const meta = getFinancementMeta(typeFinancement);
+        set((s) => {
+          if (dossierId === 'lefevre' || dossierId === s.dossier.id) {
+            return {
+              dossier: { ...s.dossier, typeFinancement },
+              events: addEvent(s.events, qui, `Financement tagué : ${meta.label}`),
+            };
+          }
+          return {
+            portfolio: s.portfolio.map((d) =>
+              d.id === dossierId ? { ...d, typeFinancement } : d
+            ),
+            events: addEvent(s.events, qui, `Financement tagué : ${meta.label}`),
+          };
+        });
+      },
+
+      setOpenDossier: (id) => set({ openDossierId: id }),
+
       deposerLotInitialClient: () => {
         set((s) => ({
           dossier: {
@@ -362,6 +388,8 @@ export const useDossierStore = create<DemoState>()(
       partialize: (s) => ({
         beat: s.beat,
         dossier: s.dossier,
+        portfolio: s.portfolio,
+        openDossierId: s.openDossierId,
         events: s.events,
         reducedMotion: s.reducedMotion,
       }),

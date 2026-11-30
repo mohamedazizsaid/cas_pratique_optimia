@@ -1,7 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDossierStore } from '../../lib/store/dossier.store';
-import { DOSSIERS_PIPELINE } from '../../lib/data/dossiers';
 import { PHASES, STEPS } from '../../lib/domain/steps';
 import { FINANCEMENT_META, FINANCEMENT_TYPES } from '../../lib/domain/financement';
 import { formatEuros } from '../../lib/format';
@@ -288,7 +287,8 @@ function PipelineBoard({
 // ---- Radar de vigilance ----
 function VigilanceRadar({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
-  const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
+  const portfolio = useDossierStore((s) => s.portfolio);
+  const allDossiers = [dossier, ...portfolio];
   const watchList = allDossiers.filter((d) => d.vigilances.length >= 3);
 
   return (
@@ -367,6 +367,11 @@ function TodoList({
   const store = useDossierStore();
   const prochaineAction = selectProchaineAction(store);
   const dossier = store.dossier;
+  // Lire les dossiers du portfolio depuis le store pour refléter le type de financement enregistré
+  const portfolio = store.portfolio;
+  const nguyenD = portfolio.find((d) => d.id === 'nguyen');
+  const moreauD = portfolio.find((d) => d.id === 'moreau');
+  const okaforD = portfolio.find((d) => d.id === 'okafor');
 
   const items: {
     id: string;
@@ -394,8 +399,8 @@ function TodoList({
     },
     {
       id: 'nguyen',
-      client: 'Minh et Lan Nguyen',
-      typeFinancement: 'immobilier',
+      client: nguyenD ? nguyenD.clients.join(' et ') : 'Minh et Lan Nguyen',
+      typeFinancement: nguyenD?.typeFinancement ?? 'immobilier',
       action: 'Pièce manquante depuis 6 jours',
       cta: 'Relancer',
       iconBg: 'bg-amber-50/80 text-ambre',
@@ -403,8 +408,8 @@ function TodoList({
     },
     {
       id: 'moreau',
-      client: 'Sophie et David Moreau',
-      typeFinancement: 'immobilier',
+      client: moreauD ? moreauD.clients.join(' et ') : 'Sophie et David Moreau',
+      typeFinancement: moreauD?.typeFinancement ?? 'immobilier',
       action: 'Avis de faisabilité à valider',
       cta: 'Ouvrir',
       iconBg: 'bg-lagon-pale text-lagon',
@@ -412,8 +417,8 @@ function TodoList({
     },
     {
       id: 'okafor',
-      client: 'Marcus Okafor',
-      typeFinancement: 'professionnel',
+      client: okaforD ? okaforD.clients[0] : 'Marcus Okafor',
+      typeFinancement: okaforD?.typeFinancement ?? 'professionnel',
       action: 'Financement professionnel à qualifier',
       cta: 'Ouvrir',
       iconBg: 'bg-brume text-encre-60',
@@ -462,6 +467,7 @@ function TodoList({
 // ---- Dashboard ----
 function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
+  const portfolio = useDossierStore((s) => s.portfolio);
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const [search, setSearch] = useState('');
   const [relancerOpen, setRelancerOpen] = useState(false);
@@ -470,7 +476,7 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
-  const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
+  const allDossiers = [dossier, ...portfolio];
   const actifs = allDossiers.length;
   const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
   const aSurveiller = allDossiers.filter((d) => d.vigilances.length >= 3).length;
@@ -658,13 +664,14 @@ function Dashboard({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
 // ---- DossiersListView (onglet Dossiers) — Kanban full page ----
 function DossiersListView({ onOpenDossier }: { onOpenDossier: (id: string) => void }) {
   const dossier = useDossierStore((s) => s.dossier);
+  const portfolio = useDossierStore((s) => s.portfolio);
   const [finFilter, setFinFilter] = useState<FinancementType | 'tous'>('tous');
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
 
-  const allDossiers = [dossier, ...DOSSIERS_PIPELINE];
+  const allDossiers = [dossier, ...portfolio];
   const actifs = allDossiers.length;
   const aTraiter = allDossiers.filter((d) => d.vigilances.length > 0 || d.etape <= 4).length;
   const aSurveiller = allDossiers.filter((d) => d.vigilances.length >= 3).length;
@@ -867,10 +874,12 @@ interface CourtierAppProps {
 }
 
 export function CourtierApp({ compact }: CourtierAppProps) {
+  const setOpenDossierInStore = useDossierStore((s) => s.setOpenDossier);
   const [view, setView] = useState<'dashboard' | 'dossiers' | 'regles' | 'dossier'>('dashboard');
   const [openDossierId, setOpenDossierId] = useState<string | null>(null);
 
   const handleOpenDossier = (id: string) => {
+    setOpenDossierInStore(id);
     setOpenDossierId(id);
     setView('dossier');
   };
@@ -889,6 +898,7 @@ export function CourtierApp({ compact }: CourtierAppProps) {
           <DossierPage
             dossierId={openDossierId}
             onBack={() => {
+              setOpenDossierInStore(null);
               setView('dashboard');
               setOpenDossierId(null);
             }}

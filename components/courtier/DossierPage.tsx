@@ -4,7 +4,6 @@ import clsx from 'clsx';
 import { gsap, useGSAP } from '../../lib/gsap/register';
 import { D, E } from '../../lib/gsap/tokens';
 import { useDossierStore } from '../../lib/store/dossier.store';
-import { DOSSIERS_PIPELINE } from '../../lib/data/dossiers';
 import { STEPS } from '../../lib/domain/steps';
 import { BANKS } from '../../lib/data/banks';
 import { TRANSACTIONS_CAMILLE_OCT } from '../../lib/data/statements';
@@ -173,8 +172,12 @@ export function AiValue({
 }
 
 // ---- StatementViewer ----
-function StatementViewer({ activeRef }: { activeRef?: string }) {
-  const [owner, setOwner] = useState<'Camille' | 'Yanis'>('Camille');
+function StatementViewer({ activeRef, clients }: { activeRef?: string; clients: string[] }) {
+  const firstName0 = clients[0]?.split(' ')[0] ?? 'Client';
+  const firstName1 = clients[1]?.split(' ')[0];
+  const lastName = clients[0]?.split(' ')[1] ?? '';
+
+  const [owner, setOwner] = useState(firstName0);
 
   return (
     <Card variant="raised" className="p-4 flex flex-col gap-3">
@@ -185,11 +188,13 @@ function StatementViewer({ activeRef }: { activeRef?: string }) {
         </div>
         <select
           value={owner}
-          onChange={(e) => setOwner(e.target.value as 'Camille' | 'Yanis')}
+          onChange={(e) => setOwner(e.target.value)}
           className="text-xs border border-trait rounded-[var(--r-sm)] px-2.5 py-1 bg-papier text-encre"
         >
-          <option value="Camille">Camille</option>
-          <option value="Yanis">Yanis (flou)</option>
+          <option value={firstName0}>{firstName0}</option>
+          {firstName1 && (
+            <option value={firstName1}>{firstName1}{owner === firstName1 ? ' (flou)' : ''}</option>
+          )}
         </select>
       </div>
 
@@ -201,7 +206,7 @@ function StatementViewer({ activeRef }: { activeRef?: string }) {
           <span className="text-xs font-semibold text-encre">Banque Atlantique</span>
         </div>
         <p className="text-sm font-semibold text-encre">Relevé de compte</p>
-        <p className="text-xs text-encre-60">{owner} Lefèvre</p>
+        <p className="text-xs text-encre-60">{owner} {lastName}</p>
         <p className="text-[11px] text-encre-60 mt-0.5">Période du 1 au 31 octobre 2026</p>
         <p className="text-[11px] text-encre-60 mt-1.5 pb-2 border-b border-trait">
           Compte fictif · •••• 2026
@@ -376,10 +381,11 @@ interface DossierPageProps {
 
 export function DossierPage({ dossierId, onBack }: DossierPageProps) {
   const store = useDossierStore();
+  // Résoudre le dossier depuis le store (Lefèvre = dossier fil rouge, sinon chercher dans portfolio)
   const dossier =
-    dossierId === 'lefevre'
+    dossierId === 'lefevre' || dossierId === store.dossier.id
       ? store.dossier
-      : DOSSIERS_PIPELINE.find((d) => d.id === dossierId) ?? store.dossier;
+      : (store.portfolio.find((d) => d.id === dossierId) ?? store.dossier);
   const [tab, setTab] = useState<'synthese' | 'pieces' | 'analyse' | 'banques' | 'historique'>(
     'analyse'
   );
@@ -440,16 +446,14 @@ export function DossierPage({ dossierId, onBack }: DossierPageProps) {
             <p className="text-xs text-encre-60 mt-1">
               Achat à Nantes · Résidence principale · Théo Marchetti, Horizon Immobilier
             </p>
-            {isLefevre && (
-              <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-medium text-encre-60">Tag financement :</span>
-                <FinancementSelector
-                  variant="pills"
-                  value={dossier.typeFinancement ?? 'immobilier'}
-                  onChange={(next) => store.setTypeFinancement(next, 'N. Benali')}
-                />
-              </div>
-            )}
+            <div className="mt-2.5 flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-medium text-encre-60">Tag financement :</span>
+              <FinancementSelector
+                variant="pills"
+                value={dossier.typeFinancement ?? 'immobilier'}
+                onChange={(next) => store.setDossierTypeFinancement(dossierId, next, 'N. Benali')}
+              />
+            </div>
           </div>
 
           <div className="text-right">
@@ -533,7 +537,7 @@ export function DossierPage({ dossierId, onBack }: DossierPageProps) {
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                   <div className="lg:col-span-6">
-                    <StatementViewer activeRef={activeSource} />
+                    <StatementViewer activeRef={activeSource} clients={dossier.clients} />
                   </div>
                   <div className="lg:col-span-6 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
